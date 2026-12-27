@@ -7,9 +7,9 @@ import { createClient } from '@supabase/supabase-js'
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
 // the publishable key, under its own name or in the variable the old anon key had
-const supabaseAnonKey = (process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)!
+export const SUPABASE_KEY = (process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)!
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey)
+export const supabase = createClient(supabaseUrl, SUPABASE_KEY)
 
 // Falls back to deriving the Functions URL from the project URL, so a missing
 // NEXT_PUBLIC_SUPABASE_FUNCTIONS_URL env in Vercel can't silently break every
@@ -24,8 +24,8 @@ export async function callFunction<T>(name: string, body: unknown): Promise<T> {
     headers: {
       'Content-Type': 'application/json',
       // the publishable key goes in `apikey`; the Bearer header stays for functions that still check it there
-      apikey: supabaseAnonKey,
-      Authorization: `Bearer ${supabaseAnonKey}`,
+      apikey: SUPABASE_KEY,
+      Authorization: `Bearer ${SUPABASE_KEY}`,
     },
     body: JSON.stringify(body),
   })

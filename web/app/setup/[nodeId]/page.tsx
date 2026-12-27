@@ -12,7 +12,7 @@
 // Verification section: X post link (for verified badge).
 
 import React, { useEffect, useRef, useState } from 'react'
-import { supabase, callFunction, FUNCTIONS_BASE_URL } from '@/lib/supabase'
+import { supabase, callFunction, FUNCTIONS_BASE_URL, SUPABASE_KEY } from '@/lib/supabase'
 import { InfoModal } from '@/components/NodeBadges'
 import TickerBoard from './TickerBoard'
 
@@ -806,9 +806,8 @@ function FirmwareCheck({ current }: { current?: string | null }) {
   async function check() {
     setBusy(true); setMsg(null); setNotes(null)
     try {
-      const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? ''
       const res = await fetch(`${FUNCTIONS_BASE_URL}/latest-firmware?target=esp32s3`, {
-        headers: { Authorization: `Bearer ${anon}`, apikey: anon },
+        headers: { Authorization: `Bearer ${SUPABASE_KEY}`, apikey: SUPABASE_KEY },
       })
       if (res.status === 404) {
         setMsg({ text: 'No firmware release has been published yet.', ok: true })
