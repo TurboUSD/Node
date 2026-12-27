@@ -14,6 +14,13 @@ Communities ("projects"):
 - New "By Communities" leaderboard (blocks mined by each community's members); the leaderboard grid grows to three columns on wide screens and a third toggle tab on mobile.
 - Requires re-running `backend/sql/schema.sql` (new table + updated public_mining_feed + two new views) and deploying the three new functions.
 
+## 0.4.2 — December 2026
+
+Back online:
+- New access key for the network's server. The old one was retired, so nodes could no longer check in or mine: install this update to come back online.
+- Long names with a space are no longer cut to their first word on the block tiles.
+- The node popup shows the winner's favorite community in every list.
+
 ## 0.4.1 — July 2026
 
 Communities on the device network screen:

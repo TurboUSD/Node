@@ -8,8 +8,8 @@
 #
 # Required repo secrets:
 #   SUPABASE_URL              - https://YOUR-PROJECT-REF.supabase.co
-#   SUPABASE_ANON_KEY         - anon/public key (safe to bake into firmware; RLS limits what it can do)
-#   SUPABASE_SERVICE_ROLE_KEY - service role key (server-side only, never baked into firmware)
+#   SUPABASE_ANON_KEY         - publishable key (safe to bake into firmware; RLS limits what it can do)
+#   SUPABASE_SERVICE_ROLE_KEY - secret key (server-side only, never baked into firmware)
 
 name: Build and Release Firmware
 
@@ -52,8 +52,29 @@ jobs:
             rp2040:
               - 'firmware-rp2040/**'
 
+  # A retired key would be baked into the firmware and leave every node that installs it offline (it happened in
+  # October 2026), so nothing is built until both keys answer.
+  check-keys:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check that Supabase accepts both keys
+        env:
+          URL: ${{ secrets.SUPABASE_URL }}
+          PUBLIC_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SERVER_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          check() {
+            CODE=$(curl -s -o /dev/null -w '%{http_code}' "$URL/rest/v1/$3?select=*&limit=1" -H "apikey: $2" -H "Authorization: Bearer $2")
+            if [ "$CODE" != "200" ]; then echo "::error::The secret $1 does not work (HTTP $CODE). Update it in Settings > Secrets and variables > Actions."; return 1; fi
+            echo "$1 works."
+          }
+          OK=0
+          check SUPABASE_ANON_KEY "$PUBLIC_KEY" public_mining_feed || OK=1
+          check SUPABASE_SERVICE_ROLE_KEY "$SERVER_KEY" firmware_releases || OK=1
+          exit $OK
+
   build-esp32:
-    needs: changes
+    needs: [changes, check-keys]
     if: ${{ needs.changes.outputs.esp32 == 'true' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     outputs:
@@ -229,7 +250,7 @@ jobs:
           path: esp32s3-sha256.txt
 
   build-rp2040:
-    needs: changes
+    needs: [changes, check-keys]
     if: ${{ needs.changes.outputs.rp2040 == 'true' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     outputs:
@@ -349,7 +370,7 @@ jobs:
           # Build the JSON with jq so quotes/newlines in the notes are escaped safely.
           PAYLOAD=$(jq -n --arg t esp32s3 --arg v "$VERSION" --arg u "$BINARY_URL" --arg s "$ESP32_SHA" --arg n "$NOTES" \
             '{target:$t, version:$v, binary_url:$u, sha256:$s, release_notes:$n}')
-          curl -s -X POST "${{ secrets.SUPABASE_URL }}/rest/v1/firmware_releases" \
+          curl -sS --fail-with-body -X POST "${{ secrets.SUPABASE_URL }}/rest/v1/firmware_releases" \
             -H "apikey: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}" \
             -H "Authorization: Bearer ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}" \
             -H "Content-Type: application/json" \
@@ -360,7 +381,7 @@ jobs:
         run: |
           RP2040_SHA=$(cat artifacts/rp2040-sha256.txt)
           RP2040_URL=$(ls artifacts/rp2040-*.uf2 | xargs -I{} basename {})
-          curl -s -X POST "${{ secrets.SUPABASE_URL }}/rest/v1/firmware_releases" \
+          curl -sS --fail-with-body -X POST "${{ secrets.SUPABASE_URL }}/rest/v1/firmware_releases" \
             -H "apikey: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}" \
             -H "Authorization: Bearer ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}" \
             -H "Content-Type: application/json" \
