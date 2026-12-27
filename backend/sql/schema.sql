@@ -28,7 +28,7 @@ create extension if not exists pg_net;      -- net.http_post() from cron
 -- ── Tables ───────────────────────────────────────────────────────────────────
 
 -- Every registered device. Written only by the Edge Functions (service role);
--- readable by anon (RLS policy below) so the public setup/profile pages work.
+-- private: with the public key only its public columns can be read (see Row Level Security below).
 create table if not exists nodes (
   id                   uuid primary key default gen_random_uuid(),
   mac_address          text unique,
@@ -455,13 +455,21 @@ where n.wallet_address is not null
   and (coalesce(rb.total_tusd_earned, 0) - coalesce(rb.tusd_paid, 0)) > 0;
 
 -- ── Row Level Security ────────────────────────────────────────────────────────
--- Public READ on nodes (the setup/profile pages read it with the anon key).
--- All WRITES go through Edge Functions using the service role, which bypasses
--- RLS, so opening read access does NOT let anyone modify data.
+-- Everything the web and the devices show comes from the public views above (they run with their owner's rights, so
+-- security_invoker stays off). The nodes table holds private data (wallet, exact location, MAC, Telegram ID): with the
+-- public key only its public columns can be read.
+-- All WRITES go through Edge Functions using the service role, which bypasses RLS.
 alter table nodes enable row level security;
-grant select on nodes to anon, authenticated;
+revoke all on nodes from anon, authenticated;
+grant select (node_code, display_name, bio, twitter_handle, country, city, is_verified, is_genesis, created_at)
+  on nodes to anon, authenticated;
 drop policy if exists nodes_anon_read on nodes;
 create policy nodes_anon_read on nodes for select to anon, authenticated using (true);
+
+-- Who is owed what, and the tables behind the views: nothing with the public key.
+revoke all on pending_payouts, node_tickers, node_heartbeats, node_reward_balances, mining_blocks from anon, authenticated;
+-- The latest-firmware function reads this one with the public key; nobody writes with it.
+revoke insert, update, delete, truncate on latest_firmware from anon, authenticated;
 
 -- Setup tokens: RLS on, no policies, revoke from anon (service role only).
 alter table node_setup_tokens enable row level security;
