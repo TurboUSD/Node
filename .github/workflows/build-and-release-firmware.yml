@@ -49,6 +49,7 @@ jobs:
           filters: |
             esp32:
               - 'firmware-esp32/**'
+              - '.github/workflows/build-and-release-firmware.yml'   # a fixed build runs again by itself
             rp2040:
               - 'firmware-rp2040/**'
 
@@ -85,7 +86,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.x'
+          python-version: '3.13'   # fixed: PlatformIO does not accept the newest Python (3.15) yet
 
       # MUST be the pioarduino CORE fork, installed as the `pioarduino` PyPI
       # package — NOT stock `pip install platformio`. `custom_sdkconfig` (the
@@ -261,7 +262,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.x'
+          python-version: '3.13'   # fixed: PlatformIO does not accept the newest Python (3.15) yet
 
       - name: Install PlatformIO
         run: pip install platformio
