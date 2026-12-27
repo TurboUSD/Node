@@ -1856,6 +1856,9 @@
     .tc-chrome .sm\:text-\[12\.5px\] {
       font-size: 12.5px;
     }
+    .tc-chrome .sm\:text-\[13\.5px\] {
+      font-size: 13.5px;
+    }
     .tc-chrome .sm\:font-semibold {
       --tw-font-weight: var(--font-weight-semibold);
       font-weight: var(--font-weight-semibold);
