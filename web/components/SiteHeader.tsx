@@ -1,8 +1,8 @@
 'use client'
 
-// components/SiteHeader.tsx — the turbousd.com header (menu, live ticker, AMI eye and treasury donut,
-// Get ₸USD), shared with treasury.turbousd.com and store.turbousd.com. The bar underneath carries this
-// site's own sections. Markup and styles live in components/tusd-chrome.
+// components/SiteHeader.tsx — turbousd.com's own header (menu, language picker, AMI's eye, Get ₸USD),
+// rendered on every page (app/layout.tsx). The bar underneath carries this site's sections. It is generated
+// from the main site's repo (tusd_web/scripts/chrome) into components/tusd-chrome.
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
@@ -22,7 +22,7 @@ export default function SiteHeader() {
       ? pathname === '/'
       : href === '/node'
         ? pathname === '/node'
-        : pathname === '/my-node' || (pathname.startsWith('/node/') && pathname.length > 6)
+        : pathname === '/my-node' || (pathname.startsWith('/node/') && pathname.length > 6) || pathname.startsWith('/setup/')
 
   return (
     <TusdHeader

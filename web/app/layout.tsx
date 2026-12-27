@@ -1,22 +1,35 @@
-import type { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
 import SiteFooter from '@/components/SiteFooter'
-import '@/components/tusd-chrome/tusd-chrome.css'
+import SiteHeader from '@/components/SiteHeader'
+import { TC_BOOT, TC_BOOT_CSS } from '@/components/tusd-chrome/boot'
+import { tcFonts } from '@/components/tusd-chrome/fonts'
+import '@/components/tusd-chrome/kit.css'
+import '@/components/tusd-chrome/chrome.css'
+import './globals.css'
 
 export const metadata: Metadata = {
+  metadataBase: new URL('https://network.turbousd.com'),
   title: 'TurboUSD Network',
   description: 'TurboUSD node network: mining dashboard, live stats, and node setup.',
 }
 
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+  themeColor: '#000000',
+}
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    // the language script below may set lang and a class on <html> before React hydrates it
+    <html lang="en" suppressHydrationWarning className={tcFonts}>
       <head>
-        {/* Viewport — disable user-scaling so it feels like a native app */}
-        <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+        <style dangerouslySetInnerHTML={{ __html: TC_BOOT_CSS }} />
+        <script dangerouslySetInnerHTML={{ __html: TC_BOOT }} />
 
-        {/* PWA manifest + theme */}
+        {/* PWA manifest */}
         <link rel="manifest" href="/manifest.json" />
-        <meta name="theme-color" content="#000000" />
 
         {/* iOS PWA: full-screen standalone experience */}
         <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -26,22 +39,15 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {/* Android PWA */}
         <meta name="mobile-web-app-capable" content="yes" />
 
-        {/* turbousd.com's fonts: Poppins (text, titles), Space Grotesk (labels), JetBrains Mono (figures) */}
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
-        <link
-          rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Poppins:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
-        />
-
         {/* Icons */}
         <link rel="icon" href="https://turbousd.com/wp-content/uploads/2026/04/cropped-TurboUSD_tc-32x32.png" sizes="32x32" />
         <link rel="icon" href="https://turbousd.com/wp-content/uploads/2026/04/cropped-TurboUSD_tc-192x192.png" sizes="192x192" />
         <link rel="apple-touch-icon" href="https://turbousd.com/wp-content/uploads/2026/04/cropped-TurboUSD_tc-180x180.png" />
       </head>
-      <body style={{ margin: 0, background: '#000', fontFamily: 'var(--tc-sans)', WebkitFontSmoothing: 'antialiased' }}>
+      <body>
+        {/* on every page: turbousd.com's header, with this site's own sections under it, and its footer */}
+        <SiteHeader />
         {children}
-        {/* Shared on every page: turbousd.com link + socials */}
         <SiteFooter />
       </body>
     </html>

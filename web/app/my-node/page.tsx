@@ -7,11 +7,10 @@
 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import SiteHeader from '@/components/SiteHeader'
 
 const C = {
-  bg: '#0a0a0a', card: '#111', border: '#262626',
-  text: '#e8e8ea', muted: '#6e7280', green: '#43e397',
+  bg: '#000000', card: '#111413', border: 'rgba(255,255,255,0.14)',
+  text: '#f5f5f5', muted: '#8a8a8a', green: '#43e397',
 }
 
 export default function MyNodePage() {
@@ -29,27 +28,23 @@ export default function MyNodePage() {
   }
 
   return (
-    <main style={{ minHeight: '100vh', background: C.bg, color: C.text, fontFamily: 'var(--tc-sans)' }}>
-      <SiteHeader />
-      <div style={{ maxWidth: 480, margin: '0 auto', padding: '32px 20px' }}>
-        <h1 style={{ fontSize: 24, margin: '0 0 6px' }}>My Node</h1>
-        <p style={{ color: C.muted, fontSize: 14, margin: '0 0 24px', lineHeight: 1.6 }}>
+    <main style={{ minHeight: '70vh', background: C.bg, color: C.text, fontFamily: 'var(--tc-sans)' }}>
+      <div style={{ maxWidth: 560, margin: '0 auto', padding: '40px 16px 80px' }}>
+        <h1 className="tc-display" style={{ fontSize: 32, lineHeight: 1.06, margin: '0 0 12px' }}>My node</h1>
+        <p style={{ color: '#c5c5c5', fontSize: 15, margin: '0 0 24px', lineHeight: 1.6 }}>
           Enter your node code to open its profile. We&apos;ll remember it on this device, so &quot;My Node&quot; always brings you straight back here.
         </p>
 
         {saved && (
           <div style={{
-            background: C.card, border: `1px solid ${C.border}`, borderRadius: 12, padding: 16,
+            background: C.card, border: `1px solid ${C.border}`, borderRadius: 14, padding: 16,
             marginBottom: 20, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
           }}>
             <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: 11, color: C.muted, textTransform: 'uppercase', fontFamily: 'var(--tc-label)', letterSpacing: 0.8 }}>Saved on this device</div>
+              <div style={{ fontSize: 12.5, color: C.muted }}>Saved on this device</div>
               <div style={{ fontSize: 18, fontWeight: 'bold' }}>{saved}</div>
             </div>
-            <a href={`/node/${saved}`} style={{
-              padding: '9px 16px', background: C.green, color: '#000', borderRadius: 8,
-              fontWeight: 700, fontSize: 14, textDecoration: 'none', whiteSpace: 'nowrap',
-            }}>View →</a>
+            <a href={`/node/${saved}`} className="tc-btn tc-btn--primary tc-btn--sm">View</a>
           </div>
         )}
 
@@ -63,25 +58,22 @@ export default function MyNodePage() {
             spellCheck={false}
             style={{
               flex: 1, minWidth: 0, background: C.card, border: `1px solid ${C.border}`, borderRadius: 8,
-              padding: '11px 14px', color: C.text, fontSize: 15, outline: 'none', textTransform: 'uppercase', fontFamily: 'var(--tc-label)',
+              padding: '11px 14px', color: C.text, fontSize: 15, outline: 'none', textTransform: code ? 'uppercase' : 'none', fontFamily: 'inherit',
             }}
           />
-          <button type="submit" style={{
-            padding: '11px 18px', background: C.green, color: '#000', border: 'none', borderRadius: 8,
-            fontWeight: 700, fontSize: 14, cursor: 'pointer', whiteSpace: 'nowrap',
-          }}>
+          <button type="submit" className={`tc-btn ${saved ? 'tc-btn--ghost' : 'tc-btn--primary'}`} style={{ flexShrink: 0 }}>
             {saved ? 'Change' : 'Open'}
           </button>
         </form>
-        <p style={{ color: C.muted, fontSize: 12, margin: '0 0 28px' }}>
+        <p style={{ color: C.muted, fontSize: 13, margin: '0 0 28px', lineHeight: 1.5 }}>
           Your node code is the 4-character ID shown on the device and next to your node name across the network.
         </p>
 
         {/* Owner-edit (QR) explanation */}
-        <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 12, padding: '16px 18px' }}>
-          <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 8 }}>Want to edit your node&apos;s settings?</div>
-          <p style={{ color: C.muted, fontSize: 13, lineHeight: 1.65, margin: 0 }}>
-            Editing your node (name, bio, tickers, NFTs, alarm…) needs an <strong style={{ color: C.text }}>owner access token</strong> that only the device can hand out. On your device, open <strong style={{ color: C.text }}>Settings</strong> (tap the QR icon in the footer) and <strong style={{ color: C.text }}>scan the QR code</strong> — it opens the setup page with the correct token. You can also type the exact URL shown right below the QR.
+        <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 14, padding: '16px 18px' }}>
+          <div style={{ fontSize: 16, fontWeight: 600, marginBottom: 8 }}>Want to edit your node&apos;s settings?</div>
+          <p style={{ color: '#c5c5c5', fontSize: 14, lineHeight: 1.65, margin: 0 }}>
+            Editing your node (name, bio, tickers, NFTs, alarm…) needs an <strong style={{ color: C.text }}>owner access token</strong> that only the device can hand out. On your device, open <strong style={{ color: C.text }}>Settings</strong> (tap the QR icon in the footer) and <strong style={{ color: C.text }}>scan the QR code</strong>. It opens the setup page with the right token. You can also type the exact URL shown right below the QR.
           </p>
         </div>
       </div>

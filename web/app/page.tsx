@@ -3,8 +3,9 @@
 // app/network/page.tsx — network.turbousd.com
 
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react'
+import Link from 'next/link'
 import { supabase } from '@/lib/supabase'
-import SiteHeader from '@/components/SiteHeader'
+import NetworkState from '@/components/NetworkState'
 import { LocationNote, LOCATION_HELP, VerifiedBadge } from '@/components/NodeBadges'
 
 // ── Brand tokens ──────────────────────────────────────────────────────────────
@@ -15,12 +16,12 @@ const C = {
   yellow:  '#ffcf72',
   red:     '#ff6b6b',
   bg:      '#000000',
-  card:    '#121214',   // was #0c0c0c — cards were nearly invisible on black
-  surface: '#1b1b1e',   // was #141414
-  border:  '#2a2a2e',   // was #1c1c1c — edges now actually read
-  text:    '#e8e8e8',
-  muted:   '#9096a1',   // was #6e7280 — secondary text was too dark to read
-  statVal: '#d2d2d8',   // unified stat value colour (slightly-muted white)
+  card:    '#111413',
+  surface: '#191d1b',
+  border:  'rgba(255,255,255,0.14)',
+  text:    '#f5f5f5',
+  muted:   '#8a8a8a',
+  statVal: '#f5f5f5',
 }
 
 const BLOCK_INTERVAL_MS = 60 * 60 * 1000  // 1 hour
@@ -82,19 +83,21 @@ interface CommunityRow {
 
 // ── Data fetching ─────────────────────────────────────────────────────────────
 async function fetchNodes(): Promise<NodeRow[]> {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('public_node_directory')
     .select('*')
     .order('created_at', { ascending: true })
+  if (error) throw error
   return (data ?? []) as NodeRow[]
 }
 
 async function fetchBlocks(): Promise<MiningBlock[]> {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('public_mining_feed')
     .select('*')
     .order('block_number', { ascending: false })
     .limit(50)   // deeper history — the mined lane is horizontally scrollable now
+  if (error) throw error
   return (data ?? []) as MiningBlock[]
 }
 
@@ -198,6 +201,7 @@ function fmtCountdown(ms: number): string {
 
 // ── Main component ────────────────────────────────────────────────────────────
 export default function NetworkPage() {
+  const [status,       setStatus]       = useState<'loading' | 'ok' | 'error'>('loading')
   const [nodes,        setNodes]        = useState<NodeRow[]>([])
   const [blocks,       setBlocks]       = useState<MiningBlock[]>([])
   const [communities,  setCommunities]  = useState<CommunityRow[]>([])
@@ -283,7 +287,16 @@ export default function NetworkPage() {
   const [nowMs,        setNowMs]        = useState(Date.now())
 
   const refresh = useCallback(async () => {
-    const [n, b, c, f] = await Promise.all([fetchNodes(), fetchBlocks(), fetchCommunities(), fetchFavorites()])
+    let got
+    try {
+      got = await Promise.all([fetchNodes(), fetchBlocks(), fetchCommunities(), fetchFavorites()])
+    } catch {
+      // the backend did not answer: the figures already on screen stay; with none, the page says so
+      setStatus(s => (s === 'ok' ? s : 'error'))
+      return
+    }
+    const [n, b, c, f] = got
+    setStatus('ok')
     setNodes(n)
     setBlocks(b)
     setCommunities(c)
@@ -340,6 +353,7 @@ export default function NetworkPage() {
 
   const onlineCount   = nodes.filter(n => n.is_online).length
   const verifiedCount = nodes.filter(n => n.is_verified).length
+  const minedTusd     = nodes.reduce((a, n) => a + n.total_tusd_earned, 0)
 
   const activeList = [...nodes]
     .filter(n => n.is_online)
@@ -383,8 +397,32 @@ export default function NetworkPage() {
   return (
     <div style={s.root}>
 
-      {/* ── Header ── */}
-      <SiteHeader />
+      {/* ── What this is, in turbousd.com's own classes (components/tusd-chrome) ── */}
+      <div className="tc-chrome">
+        <section className="relative overflow-hidden pb-8 pt-10 sm:pb-10 sm:pt-14">
+          <div className="grid-bg absolute inset-0" aria-hidden />
+          <div className="relative mx-auto max-w-[1112px] px-4 sm:flex sm:items-end sm:justify-between sm:gap-10">
+            <div className="min-w-0">
+              <p className="eyebrow eyebrow--turbo">₸USD Network</p>
+              <h1 className="display mt-3 text-[2rem] leading-[1.06] sm:text-5xl">
+                Nodes on real desks, <span className="turbo-text -mb-[0.15em] block pb-[0.15em]">mining ₸USD live.</span>
+              </h1>
+              <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-ink-2 sm:text-base">
+                Every hour the network opens a block and one online node wins it.
+              </p>
+            </div>
+            <div className="btn-row mt-6 shrink-0 sm:mt-0">
+              <Link href="/my-node" className="tcx-btn tcx-btn--ghost">Find my node</Link>
+              <Link href="/node" className="tcx-btn tcx-btn--primary">Get a node</Link>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      {status !== 'ok' ? (
+        <div style={{ ...s.content, paddingTop: 0 }}><NetworkState state={status} onRetry={refresh} /></div>
+      ) : (<>
+
 
       {/* ── Block ticker: mined lane (left) | dashed divider | pending (fixed right) ── */}
       {/* Hidden-scrollbar rule for the drag-scrollable mined lane (WebKit
@@ -411,7 +449,7 @@ export default function NetworkPage() {
               }
             }}>
             {minedOldestFirst.length === 0
-              ? <span style={{ alignSelf: 'center', color: C.muted, fontSize: 11, whiteSpace: 'nowrap' }}>No blocks mined yet, first one below ↓</span>
+              ? <span style={{ alignSelf: 'center', color: C.muted, fontSize: 13, whiteSpace: 'nowrap' }}>No blocks mined yet</span>
               : minedOldestFirst.map(b => (
                   <div key={b.block_number} style={{ animation: 'blockIn .6s ease', flexShrink: 0, cursor: 'pointer' }}
                     onClick={e => onBlockClick(e, b.block_number)}>
@@ -428,12 +466,13 @@ export default function NetworkPage() {
         </div>
       </div>
 
-      {/* ── Stats bar ── */}
-      <div style={s.statsBar}>
-        <StatPill label="Total nodes" value={nodes.length}   color={C.text}    />
-        <StatPill label="Online now"  value={onlineCount}    color={C.green}   />
-        <StatPill label="Verified"    value={verifiedCount}  color="#1d9bf0"   />
-      </div>
+      {/* ── Stats ── */}
+      <dl style={s.statsBar} className="tn-stats">
+        <Stat label="Total nodes" value={nodes.length.toLocaleString('en-US')} />
+        <Stat label="Online now"  value={onlineCount.toLocaleString('en-US')} live />
+        <Stat label="Verified"    value={verifiedCount.toLocaleString('en-US')} />
+        <Stat label="Mined so far" value={`₸${Math.round(minedTusd).toLocaleString('en-US')}`} />
+      </dl>
 
       <div style={s.content}>
 
@@ -446,8 +485,7 @@ export default function NetworkPage() {
         {/* ── Nodes Online ── */}
         <section style={s.section}>
           <h2 style={s.sectionTitle}>
-            <span style={{ color: C.green, fontSize: 9 }}>●</span>
-            Nodes Online
+            Nodes online
             <span style={s.count}>{onlineCount}</span>
           </h2>
           {activeList.length === 0
@@ -464,9 +502,7 @@ export default function NetworkPage() {
         )}
 
         {/* ── Leaderboard ── */}
-        {/* Breaks out of the 800px content column (up to 1080px, centered) so
-            the three side-by-side tables get comfortably wide cards. */}
-        <section style={{ ...s.section, width: 'min(1080px, calc(100vw - 32px))', marginLeft: '50%', transform: 'translateX(-50%)' }}>
+        <section style={{ ...s.section, marginBottom: 0 }}>
           <h2 style={s.sectionTitle}>Leaderboard</h2>
 
           {nodes.length === 0
@@ -540,6 +576,8 @@ export default function NetworkPage() {
         </section>
       </div>
 
+      </>)}
+
       {selectedNode && (
         <NodeDetail node={selectedNode} fav={favs[selectedNode.node_code]} onClose={() => setSelectedNode(null)} />
       )}
@@ -559,7 +597,7 @@ export default function NetworkPage() {
           {!isIos && (
             <button
               onClick={handleInstall}
-              style={{ padding: '7px 14px', background: C.green, color: C.onGreen, borderRadius: 20, fontWeight: 'bold', fontSize: 13, border: 'none', cursor: 'pointer', flexShrink: 0 }}
+              className="tc-btn tc-btn--primary tc-btn--sm" style={{ flexShrink: 0 }}
             >
               Install
             </button>
@@ -582,11 +620,8 @@ export default function NetworkPage() {
           from { transform: translateX(0); }
           to   { transform: translateX(-50%); }
         }
-        body { margin: 0; background: #000; }
-        button { transition: opacity .15s; }
-        button:hover { opacity: .8; }
-        a { transition: opacity .15s; }
-        a:hover { opacity: .8; }
+        .tn-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        @media (min-width: 720px) { .tn-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
       `}</style>
     </div>
   )
@@ -603,7 +638,7 @@ function Marquee({ text, style }: { text: string; style?: React.CSSProperties })
   }, [text])
   return (
     <div style={{ overflow: 'hidden', width: '100%', ...style }}>
-      <div ref={ref} style={{
+      <div ref={ref} translate="no" style={{
         whiteSpace: 'nowrap', display: 'inline-block',
         animation: overflow ? 'tickerMarquee 7s linear infinite' : 'none',
       }}>
@@ -677,15 +712,16 @@ function BlockTile({ block, circlePct, minsLeft }: {
 
 // ── Sub-components ─────────────────────────────────────────────────────────────
 
-function StatPill({ label, value, color }: { label: string; value: number; color: string }) {
+function Stat({ label, value, live = false }: { label: string; value: string; live?: boolean }) {
   return (
-    <div style={s.statPill}>
-      <div style={{ fontSize: 22, fontWeight: 'bold', color }}>{value}</div>
-      <div style={{ fontSize: 10, color: C.muted, marginTop: 4, textTransform: 'uppercase', fontFamily: 'var(--tc-label)', letterSpacing: 0.8 }}>{label}</div>
+    <div style={s.stat}>
+      <dt style={{ fontSize: 12.5, color: C.muted, display: 'flex', alignItems: 'center', gap: 7 }}>
+        {live && <span style={{ width: 6, height: 6, borderRadius: '50%', background: C.green, flexShrink: 0 }} />}{label}
+      </dt>
+      <dd style={{ margin: '5px 0 0', fontSize: 26, fontWeight: 600, lineHeight: 1.2, color: C.text, fontFamily: 'var(--tc-mono)', fontVariantNumeric: 'tabular-nums' }}>{value}</dd>
     </div>
   )
 }
-
 
 const VERIFY_HELP =
   'Verification pending.\n\nTo get verified:\n' +
@@ -712,7 +748,7 @@ function InfoModal({ title, body, onClose }: { title: string; body: string; onCl
       <div
         onClick={e => e.stopPropagation()}
         style={{
-          background: '#101012', border: `1px solid ${C.border}`, borderRadius: 14,
+          background: '#111413', border: `1px solid ${C.border}`, borderRadius: 14,
           padding: '22px 24px', maxWidth: 420, width: '100%', color: C.text,
           boxShadow: '0 18px 60px rgba(0,0,0,.6)', position: 'relative',
         }}
@@ -722,7 +758,7 @@ function InfoModal({ title, body, onClose }: { title: string; body: string; onCl
           color: C.muted, fontSize: 16, cursor: 'pointer', lineHeight: 1,
         }}>✕</button>
         <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 10 }}>{title}</div>
-        <div style={{ fontSize: 13, color: '#c4c4cc', lineHeight: 1.55, whiteSpace: 'pre-line' }}>
+        <div style={{ fontSize: 13, color: '#c5c5c5', lineHeight: 1.55, whiteSpace: 'pre-line' }}>
           {body}
         </div>
       </div>
@@ -739,7 +775,7 @@ function UnverifiedBadge({ size = 10 }: { size?: number }) {
         onClick={e => { e.stopPropagation(); e.preventDefault(); setOpen(true) }}
         style={{
           position: 'relative', display: 'inline-block', fontSize: size,
-          color: '#6e7280', fontWeight: 700, flexShrink: 0, cursor: 'help',
+          color: '#8a8a8a', fontWeight: 700, flexShrink: 0, cursor: 'help',
           lineHeight: 1, padding: '0 1px',
         }}
       >
@@ -790,25 +826,17 @@ function GetNotifiedBanner() {
       {/* Dismiss pinned to the corner so it doesn't eat a column of width */}
       <button
         onClick={dismiss}
-        style={{ position: 'absolute', top: 4, right: 6, background: 'none', border: 'none', color: C.muted, cursor: 'pointer', fontSize: 13, padding: 2, lineHeight: 1 }}
+        style={{ position: 'absolute', top: 6, right: 8, background: 'none', border: 'none', color: C.muted, cursor: 'pointer', fontSize: 13, padding: 2, lineHeight: 1 }}
         aria-label="Dismiss"
       >✕</button>
-      <span style={{ fontSize: 16 }}>📱</span>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 12, fontWeight: 'bold', color: C.text }}>
-          Mining alerts on Telegram{' '}
-          <span style={{ fontWeight: 'normal', color: C.muted }}>
-            DM <a href="https://t.me/ami9000_bot" target="_blank" rel="noreferrer" style={{ color: C.blue, fontWeight: 'bold', textDecoration: 'none' }}>@ami9000_bot</a>:{' '}
-            <code style={{ background: C.surface, padding: '1px 4px', borderRadius: 4, fontSize: 10 }}>/mynode YOUR_CODE</code>
-          </span>
+        <div style={{ fontSize: 15, fontWeight: 600, color: C.text }}>Mining alerts on Telegram</div>
+        <div style={{ fontSize: 13, color: '#c5c5c5', marginTop: 3, lineHeight: 1.5 }}>
+          Send the bot this message: <code style={{ background: '#000', padding: '2px 6px', borderRadius: 5, fontSize: 12, whiteSpace: 'nowrap' }}>/mynode YOUR_CODE</code>
         </div>
       </div>
-      <a
-        href="https://t.me/ami9000_bot"
-        target="_blank" rel="noreferrer"
-        style={{ padding: '6px 14px', background: C.blue, color: '#fff', borderRadius: 20, fontSize: 12, fontWeight: 'bold', textDecoration: 'none', flexShrink: 0, marginRight: 10 }}
-      >
-        Open →
+      <a href="https://t.me/ami9000_bot" target="_blank" rel="noreferrer" className="tc-btn tc-btn--ghost tc-btn--sm" style={{ flexShrink: 0, marginRight: 22 }}>
+        Open bot
       </a>
     </div>
   )
@@ -867,12 +895,12 @@ function NodeMap({ nodes, favs, onSelect }: { nodes: NodeRow[]; favs: Record<str
         // headline above). Twitter sits to the right of the country in turbo green.
         const hasName = !!node.display_name
         const twh = node.twitter_handle ? node.twitter_handle.replace(/^@/, '') : ''
-        const infoSvg = `<svg width="11" height="11" viewBox="0 0 16 16" onclick="event.stopPropagation();window.__turboLocInfo&&window.__turboLocInfo()" style="vertical-align:super;cursor:pointer"><title>Approximate location — tap for details</title><circle cx="8" cy="8" r="7" fill="none" stroke="#9096a1" stroke-width="1.4"/><circle cx="8" cy="4.7" r="1.05" fill="#9096a1"/><rect x="7.05" y="6.6" width="1.9" height="5" rx="0.95" fill="#9096a1"/></svg>`
+        const infoSvg = `<svg width="11" height="11" viewBox="0 0 16 16" onclick="event.stopPropagation();window.__turboLocInfo&&window.__turboLocInfo()" style="vertical-align:super;cursor:pointer"><title>Approximate location — tap for details</title><circle cx="8" cy="8" r="7" fill="none" stroke="#8a8a8a" stroke-width="1.4"/><circle cx="8" cy="4.7" r="1.05" fill="#8a8a8a"/><rect x="7.05" y="6.6" width="1.9" height="5" rx="0.95" fill="#8a8a8a"/></svg>`
         const metaParts: string[] = []
         if (hasName) metaParts.push(`#${node.node_code}`)
         if (loc)     metaParts.push(`${loc}${infoSvg}`)
         if (twh)     metaParts.push(`<a href="https://x.com/${twh}" target="_blank" rel="noreferrer" onclick="event.stopPropagation()" style="color:#43e397;text-decoration:none">@${twh}</a>`)
-        const line2 = metaParts.length ? `<div style="font-size:12px;color:#9096a1;margin-bottom:10px">${metaParts.join(' · ')}</div>` : ''
+        const line2 = metaParts.length ? `<div style="font-size:12px;color:#8a8a8a;margin-bottom:10px">${metaParts.join(' · ')}</div>` : ''
 
         // ★ favourite community tag, to the right of the name (links to its page),
         // with "(+N)" when the node belongs to N more communities.
@@ -888,26 +916,26 @@ function NodeMap({ nodes, favs, onSelect }: { nodes: NodeRow[]; favs: Record<str
           <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;min-width:272px;background:#111;border:1px solid #222;border-radius:12px;padding:14px 16px;box-shadow:0 8px 32px #000a">
             <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
               <span style="width:8px;height:8px;border-radius:50%;background:${online ? '#43e397' : '#555'};flex-shrink:0${online ? ';animation:tgNodePulse 2.4s ease-in-out infinite' : ''}"></span>
-              <span style="font-weight:700;font-size:14px;color:#e8e8e8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${node.display_name || node.node_code}</span>
+              <span translate="no" style="font-weight:700;font-size:14px;color:#e8e8e8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${node.display_name || node.node_code}</span>
               ${node.is_verified ? '<span style="font-size:11px;color:#5b8dee;flex-shrink:0">✓</span>' : ''}
               ${favTag}
             </div>
             ${line2}
             <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:12px">
               <div style="background:#181818;border-radius:7px;padding:8px 8px">
-                <div style="font-size:9px;color:#6e7280;text-transform:uppercase;letter-spacing:.5px">Rewards</div>
+                <div style="font-size:9px;color:#8a8a8a;text-transform:uppercase;letter-spacing:.5px">Rewards</div>
                 <div style="font-size:12px;font-weight:700;color:#43e397;margin-top:2px">₸${node.total_tusd_earned.toFixed(1)}</div>
               </div>
               <div style="background:#181818;border-radius:7px;padding:8px 8px">
-                <div style="font-size:9px;color:#6e7280;text-transform:uppercase;letter-spacing:.5px">Uptime</div>
+                <div style="font-size:9px;color:#8a8a8a;text-transform:uppercase;letter-spacing:.5px">Uptime</div>
                 <div style="font-size:12px;font-weight:700;color:#e8e8e8;margin-top:2px;white-space:nowrap">${fmtUptimeSecs(totalUptime(node))}</div>
               </div>
               <div style="background:#181818;border-radius:7px;padding:8px 8px">
-                <div style="font-size:9px;color:#6e7280;text-transform:uppercase;letter-spacing:.5px">Since</div>
+                <div style="font-size:9px;color:#8a8a8a;text-transform:uppercase;letter-spacing:.5px">Since</div>
                 <div style="font-size:11px;font-weight:700;color:#e8e8e8;margin-top:2px;white-space:nowrap">${sinceStr}</div>
               </div>
             </div>
-            <a href="/node/${node.node_code}" style="display:block;text-align:center;background:#1c1c1c;border:1px solid #2a2a2a;border-radius:8px;padding:8px;font-size:12px;font-weight:600;color:#e8e8e8;text-decoration:none">View profile →</a>
+            <a href="/node/${node.node_code}" style="display:block;text-align:center;background:#191d1b;border:1px solid rgba(255,255,255,.14);border-radius:8px;padding:8px;font-size:12px;font-weight:600;color:#e8e8e8;text-decoration:none">View profile</a>
           </div>
         `
         marker.bindPopup(popupHtml, {
@@ -1012,8 +1040,7 @@ function NodeMap({ nodes, favs, onSelect }: { nodes: NodeRow[]; favs: Record<str
   return (
     <section style={s.section}>
       <h2 style={s.sectionTitle}>
-        <span style={{ color: C.green, fontSize: 9 }}>●</span>
-        Node Map
+        Node map
         <span style={s.count}>{onlineGeo} online</span>
       </h2>
       {/* Leaflet popup + container overrides */}
@@ -1034,10 +1061,10 @@ function NodeMap({ nodes, favs, onSelect }: { nodes: NodeRow[]; favs: Record<str
       `}</style>
       <div
         ref={containerRef}
-        style={{ height: 'clamp(240px, 42vw, 320px)', borderRadius: 12, overflow: 'hidden', border: `1px solid ${C.border}` }}
+        style={{ height: 'clamp(240px, 42vw, 420px)', borderRadius: 14, overflow: 'hidden', border: `1px solid ${C.border}` }}
       />
-      <p style={{ fontSize: 11, color: C.muted, marginTop: 8, opacity: 0.7 }}>
-        Location is auto-detected from each device&apos;s IP and blurred to country level. Markers are intentionally NOT exact.
+      <p style={{ fontSize: 13, color: C.muted, margin: '10px 0 0', lineHeight: 1.5 }}>
+        Each node&apos;s location comes from its IP and is blurred to the country. The markers are not exact, on purpose.
       </p>
       {locInfoOpen && (
         <InfoModal title="Approximate location" body={LOCATION_HELP} onClose={() => setLocInfoOpen(false)} />
@@ -1120,7 +1147,7 @@ function OnlineNodeCard({ node, onClick, wide }: { node: NodeRow; onClick: () =>
       <div style={{ flex: 1, minWidth: 0, ...(wide ? { display: 'flex', alignItems: 'center', gap: 16 } : {}) }}>
         {/* Row 1: name + badges + code */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' as const, ...(wide ? { minWidth: 0 } : {}) }}>
-          <span style={{ ...s.nodeName, color: C.text }}>
+          <span translate="no" style={{ ...s.nodeName, color: C.text }}>
             {node.display_name || `Node #${node.node_code}`}
           </span>
           {node.is_verified
@@ -1139,7 +1166,7 @@ function OnlineNodeCard({ node, onClick, wide }: { node: NodeRow; onClick: () =>
 function StatChip({ label, value, color }: { label: string; value: string; color?: string }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column' as const, gap: 1, minWidth: 0 }}>
-      <span style={{ fontSize: 10, color: '#9a9aa2', textTransform: 'uppercase', fontFamily: 'var(--tc-label)' as const, letterSpacing: 0.6 }}>{label}</span>
+      <span style={{ fontSize: 10, color: '#8a8a8a', textTransform: 'uppercase', fontFamily: 'var(--tc-label)' as const, letterSpacing: 0.6 }}>{label}</span>
       <span style={{ fontSize: 13, fontWeight: 600, color: color ?? C.text,
         overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{value}</span>
     </div>
@@ -1154,10 +1181,10 @@ function LeaderColumn({ title, nodes, right, onSelect }: {
 }) {
   return (
     <div>
-      <div style={{ fontSize: 10, fontWeight: 'bold', color: C.muted, textTransform: 'uppercase', fontFamily: 'var(--tc-label)', letterSpacing: 1.4, marginBottom: 10,
-                    height: 16, lineHeight: '16px', display: 'flex', alignItems: 'center', gap: 4, overflow: 'hidden' }}>{title}</div>
+      <div style={{ fontSize: 13, fontWeight: 600, color: '#c5c5c5', marginBottom: 12,
+                    height: 18, lineHeight: '18px', display: 'flex', alignItems: 'center', gap: 4, overflow: 'hidden' }}>{title}</div>
       {nodes.map((node, idx) => (
-        <div key={node.node_code} style={{ ...s.nodeRow, padding: '9px 10px' }} onClick={() => onSelect(node)} role="button" tabIndex={0} onKeyDown={e => e.key === 'Enter' && onSelect(node)}>
+        <div key={node.node_code} style={{ ...s.nodeRow, padding: '10px 12px' }} onClick={() => onSelect(node)} role="button" tabIndex={0} onKeyDown={e => e.key === 'Enter' && onSelect(node)}>
           <div style={{ ...s.rank, fontSize: 11 }}>{idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`}</div>
           <div style={{
             width: 6, height: 6, borderRadius: '50%', flexShrink: 0,
@@ -1170,7 +1197,7 @@ function LeaderColumn({ title, nodes, right, onSelect }: {
                   included) opens the same bottom-sheet overlay as the Nodes
                   Online list. The standalone /node/<code> page stays reachable
                   from the overlay's own link. */}
-              <span style={{ fontSize: 12, fontWeight: 600, color: C.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              <span translate="no" style={{ fontSize: 12, fontWeight: 600, color: C.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {node.display_name || `Node #${node.node_code}`}
               </span>
               {node.is_verified
@@ -1206,8 +1233,8 @@ function CommunityAvatar({ c, size = 22 }: { c: CommunityRow; size?: number }) {
 function CommunityColumn({ title, rows }: { title: string; rows: CommunityRow[] }) {
   return (
     <div>
-      <div style={{ fontSize: 10, fontWeight: 'bold', color: C.muted, textTransform: 'uppercase', fontFamily: 'var(--tc-label)', letterSpacing: 1.4, marginBottom: 10,
-                    height: 16, lineHeight: '16px', display: 'flex', alignItems: 'center', gap: 4, overflow: 'hidden' }}>{title}</div>
+      <div style={{ fontSize: 13, fontWeight: 600, color: '#c5c5c5', marginBottom: 12,
+                    height: 18, lineHeight: '18px', display: 'flex', alignItems: 'center', gap: 4, overflow: 'hidden' }}>{title}</div>
       {rows.length === 0
         ? <p style={s.empty}>No communities yet.</p>
         : rows.map((c, idx) => (
@@ -1271,10 +1298,10 @@ function NodeRowCard({ node, right, prefix, onClick }: {
       }} />
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={s.nodeName}>
-          <span style={{ color: C.text, fontWeight: 600 }}>
+          <span translate="no" style={{ color: C.text, fontWeight: 600 }}>
             {node.display_name || `Node #${node.node_code}`}
           </span>
-          {node.is_verified ? <span style={s.verifiedBadge}>✓</span> : <UnverifiedBadge size={11} />}
+          {node.is_verified ? <span style={s.verifiedBadge}>✓</span> : <span style={{ marginLeft: 6 }}><UnverifiedBadge size={11} /></span>}
           {node.is_genesis  && <span style={s.genesisBadge}>⚡</span>}
           {node.display_name && <span style={s.nodeCode}>#{node.node_code}</span>}
         </div>
@@ -1332,7 +1359,7 @@ function NodeDetail({ node, fav, onClose }: { node: NodeRow; fav?: FavProject; o
             boxShadow: node.is_online ? `0 0 8px ${C.green}88` : 'none',
             animation: node.is_online ? 'tgNodePulse 2.4s ease-in-out infinite' : undefined,
           }} />
-          <span style={{ fontSize: 18, fontWeight: 'bold', color: C.text }}>
+          <span translate="no" style={{ fontSize: 18, fontWeight: 'bold', color: C.text }}>
             {node.display_name || `Node #${node.node_code}`}
           </span>
           {node.is_verified ? <VerifiedBadge size={18} /> : <UnverifiedBadge size={14} />}
@@ -1364,7 +1391,7 @@ function NodeDetail({ node, fav, onClose }: { node: NodeRow; fav?: FavProject; o
         </div>
 
         {node.bio && (
-          <p style={{ color: '#c6c6cd', fontSize: 14, lineHeight: 1.7, margin: '0 0 20px' }}>{node.bio}</p>
+          <p translate="no" style={{ color: '#c5c5c5', fontSize: 14, lineHeight: 1.7, margin: '0 0 20px' }}>{node.bio}</p>
         )}
 
         {/* Stats grid — all four values share ONE muted-white colour (the old
@@ -1387,25 +1414,15 @@ function NodeDetail({ node, fav, onClose }: { node: NodeRow; fav?: FavProject; o
               <span style={{ fontSize: 12, color: C.muted }}>{timeSince(lastBlock.mined_at)}</span>
             </div>
             <a href={`/block/${lastBlock.block_number}`} style={{ fontSize: 12, color: C.green, textDecoration: 'none', marginTop: 6, display: 'inline-block' }}>
-              View in explorer →
+              View in explorer
             </a>
           </div>
         )}
 
         {/* Share on X + link to the public node page */}
-        <div style={{ display: 'flex', gap: 10, marginTop: 14, flexWrap: 'wrap' }}>
-          <button onClick={shareOnX} style={{ ...s.shareBtn, width: 'auto', flex: 1, minWidth: 130, marginTop: 0 }}>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-4.714-6.231-5.401 6.231H2.746l7.73-8.835L1.254 2.25H8.08l4.264 5.633 5.9-5.633zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
-            </svg>
-            Share on X
-          </button>
-          <a href={`/node/${node.node_code}`} style={{
-            flex: 1, minWidth: 130, padding: '11px 0', background: 'transparent',
-            border: `1px solid ${C.green}`, borderRadius: 10, color: C.green,
-            fontWeight: 'bold', fontSize: 14, textDecoration: 'none',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-          }}>Full profile →</a>
+        <div style={{ display: 'flex', gap: 10, marginTop: 14 }}>
+          <button onClick={shareOnX} className="tc-btn tc-btn--ghost" style={{ flex: '1 1 0', minWidth: 0, padding: '0.8rem 0.6rem' }}>Share on X</button>
+          <a href={`/node/${node.node_code}`} className="tc-btn tc-btn--primary" style={{ flex: '1 1 0', minWidth: 0, padding: '0.8rem 0.6rem' }}>Full profile</a>
         </div>
       </div>
     </>
@@ -1431,7 +1448,7 @@ function FavTag({ fav }: { fav: FavProject }) {
     <a
       href={`/community/${encodeURIComponent(fav.project_key)}`}
       onClick={e => e.stopPropagation()}
-      title={`${fav.name} — favorite community${extra > 0 ? ` (+${extra} more)` : ''}`}
+      title={`${fav.name} favorite community${extra > 0 ? ` (+${extra} more)` : ''}`}
       style={{
         display: 'inline-flex', alignItems: 'center', gap: 4, flexShrink: 0,
         maxWidth: 170, overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis',
@@ -1451,22 +1468,10 @@ function FavTag({ fav }: { fav: FavProject }) {
 
 // ── Styles ────────────────────────────────────────────────────────────────────
 /** Height of the next-block pill, margin included. */
-const NEXT_PILL_H = 38
+const NEXT_PILL_H = 40
 
 const s: Record<string, React.CSSProperties> = {
-  root: { minHeight: '100vh', background: C.bg, color: C.text, fontFamily: 'var(--tc-sans)' },
-
-  header: {
-    borderBottom: `1px solid ${C.border}`, position: 'sticky', top: 0, zIndex: 100,
-    background: 'rgba(0,0,0,0.92)', backdropFilter: 'blur(12px)',
-  },
-  headerInner: {
-    maxWidth: 1100, margin: '0 auto', padding: '0 20px', height: 56,
-    display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-  },
-  logo:     { fontSize: 18, fontWeight: 'bold', letterSpacing: -0.5 },
-  navLink:  { color: C.muted, fontSize: 13, fontWeight: 600, textDecoration: 'none', whiteSpace: 'nowrap' },
-  setupBtn: { padding: '7px 18px', background: C.green, color: C.onGreen, borderRadius: 20, fontWeight: 'bold', fontSize: 13, textDecoration: 'none', whiteSpace: 'nowrap' },
+  root: { minHeight: '70vh', background: C.bg, color: C.text, fontFamily: 'var(--tc-sans)' },
 
   // Next-block countdown: a pill centred over the block strip, not a bar of its own
   nextPill: {
@@ -1474,23 +1479,11 @@ const s: Record<string, React.CSSProperties> = {
     padding: '0 12px', borderRadius: 999, border: `1px solid ${C.yellow}55`, background: `${C.yellow}10`,
     whiteSpace: 'nowrap' as const,
   },
-  nextPillLabel: { fontSize: 9.5, color: C.muted, textTransform: 'uppercase', fontFamily: 'var(--tc-label)' as const, letterSpacing: 1 },
+  nextPillLabel: { fontSize: 12, color: '#c5c5c5' },
   nextPillTimer: { fontSize: 15, fontWeight: 'bold', color: C.yellow, fontVariantNumeric: 'tabular-nums' as const },
 
-  // Countdown
-  countdownBar: {
-    display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 16,
-    padding: '10px 20px', background: `${C.yellow}08`, borderBottom: `1px solid ${C.yellow}18`,
-  },
-  countdownLabel: { fontSize: 11, color: C.muted, textTransform: 'uppercase', fontFamily: 'var(--tc-label)', letterSpacing: 1 },
-  countdownTimer: {
-    fontSize: 32, fontWeight: 'bold', color: C.yellow, letterSpacing: -1,
-    fontVariantNumeric: 'tabular-nums',
-  },
-  countdownReward: { fontSize: 12, color: C.muted },
-
   // Ticker
-  tickerWrap:  { width: '100%', overflow: 'hidden', background: '#050505', borderBottom: `1px solid ${C.border}`, marginTop: 14, borderTop: `1px solid ${C.border}` },
+  tickerWrap:  { width: '100%', overflow: 'hidden', background: '#050505', borderBottom: '1px solid rgba(255,255,255,0.08)', borderTop: '1px solid rgba(255,255,255,0.08)' },
   // Mined blocks: right-aligned in a clipped lane, so each newly mined block
   // appears next to the divider and pushes the older ones to the left.
   // No flex:1 — the lane shrinks to its content so the whole strip (mined +
@@ -1518,41 +1511,39 @@ const s: Record<string, React.CSSProperties> = {
                   boxShadow: '-3px 4px 0 #143f26, -6px 8px 0 #143f26, -8px 12px 0 #143f26, -9px 15px 13px rgba(0,0,0,0.5)' },
   blockPending: { background: '#4d3c15', border: `1px solid ${C.yellow}66`,
                   boxShadow: '-3px 4px 0 #3a2c0f, -6px 8px 0 #3a2c0f, -8px 12px 0 #3a2c0f, -9px 15px 13px rgba(0,0,0,0.5)' },
-  blockNum:     { fontSize: 12, fontWeight: 700, color: '#e8e8ea', letterSpacing: 0.5 },
-  blockAgo:     { fontSize: 9,  color: '#a4a8b2' },
+  blockNum:     { fontSize: 12, fontWeight: 700, color: '#f5f5f5', letterSpacing: 0.5 },
+  blockAgo:     { fontSize: 10, color: '#b5b5b5' },
   blockReward:  { fontSize: 16, fontWeight: 'bold', color: C.green },
   // Winner name — prominent, sits where the reward used to be on mined tiles
   blockWinnerBig: { fontSize: 10.5, fontWeight: 'bold', color: C.green, maxWidth: 96, textAlign: 'center' },
   // Winner's favourite community — sits where the winner name used to be
   blockWinner:  { fontSize: 11, fontWeight: 600, color: '#e8e8e8', maxWidth: 92, textAlign: 'center' },
-  blockCountry: { fontSize: 9, color: '#a4a8b2', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 92 },
+  blockCountry: { fontSize: 10, color: '#b5b5b5', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 92 },
 
   // Stats
-  // nowrap + flexible pills: the three stats must share ONE line even on
-  // narrow phones (the fixed 28px side padding used to push "Verified" down).
-  statsBar: { display: 'flex', justifyContent: 'center', gap: 8, padding: '20px 12px 8px', flexWrap: 'nowrap' },
-  statPill: { background: C.surface, border: `1px solid ${C.border}`, borderRadius: 12, padding: '10px 8px', textAlign: 'center', flex: '1 1 0', maxWidth: 150, minWidth: 0 },
+  statsBar: { display: 'grid', gap: 12, maxWidth: 1080, margin: '0 auto', padding: '24px 16px 0' },
+  stat: { background: C.card, border: `1px solid ${C.border}`, borderRadius: 14, padding: '14px 16px', minWidth: 0 },
 
   // Get notified banner — inside content div, matches content width automatically
   notifBanner: {
     position: 'relative',                 // anchors the corner ✕
-    display: 'flex', alignItems: 'center', gap: 10, padding: '8px 12px',
-    background: `${C.blue}08`, border: `1px solid ${C.blue}40`, borderRadius: 10,
-    marginBottom: 24,
+    display: 'flex', alignItems: 'center', gap: 14, padding: '14px 16px',
+    background: C.card, border: `1px solid ${C.border}`, borderRadius: 14,
+    marginBottom: 40,
   },
 
   // Content
-  content:      { maxWidth: 800, margin: '0 auto', padding: '16px 16px 80px' },
-  section:      { marginBottom: 40 },
-  sectionTitle: { fontSize: 10, fontWeight: 'bold', color: C.muted, textTransform: 'uppercase', fontFamily: 'var(--tc-label)', letterSpacing: 1.4, marginBottom: 12, display: 'flex', alignItems: 'center', gap: 8 },
-  count:        { background: C.surface, borderRadius: 20, padding: '1px 8px', fontSize: 11, color: C.muted },
-  empty:        { color: C.muted, fontSize: 13 },
+  content:      { maxWidth: 1080, margin: '0 auto', padding: '24px 16px 80px' },
+  section:      { marginBottom: 48 },
+  sectionTitle: { fontSize: 22, fontWeight: 600, letterSpacing: '-0.02em', lineHeight: 1.15, color: C.text, margin: '0 0 16px', display: 'flex', alignItems: 'center', gap: 10 },
+  count:        { background: C.surface, border: `1px solid ${C.border}`, borderRadius: 8, padding: '3px 9px', fontSize: 12, fontWeight: 500, letterSpacing: 0, color: '#c5c5c5' },
+  empty:        { color: C.muted, fontSize: 14, margin: 0 },
 
   // Node rows
   nodeRow: {
     display: 'flex', alignItems: 'center', gap: 10,
-    background: C.card, border: `1px solid ${C.border}`, borderRadius: 10,
-    padding: '12px 14px', marginBottom: 6, cursor: 'pointer',
+    background: C.card, border: `1px solid ${C.border}`, borderRadius: 14,
+    padding: '12px 14px', marginBottom: 8, cursor: 'pointer',
     transition: 'border-color .15s',
   },
   nodeName:     { fontSize: 15, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: C.text },
@@ -1562,9 +1553,9 @@ const s: Record<string, React.CSSProperties> = {
   nodeMeta:     { display: 'flex', gap: 8, fontSize: 13, color: C.muted, marginTop: 2, overflow: 'hidden' },
 
   // Leaderboard toggle
-  toggle:       { display: 'inline-flex', background: '#111', border: `1px solid ${C.border}`, borderRadius: 20, overflow: 'hidden', padding: 3, gap: 2 },
-  toggleBtn:    { padding: '5px 16px', fontSize: 12, fontWeight: 600, background: 'transparent', color: C.muted, border: 'none', cursor: 'pointer', borderRadius: 16 },
-  toggleActive: { background: '#2a2a2a', color: C.text },
+  toggle:       { display: 'flex', border: `1px solid ${C.border}`, borderRadius: 10, overflow: 'hidden', padding: 3, gap: 3 },
+  toggleBtn:    { flex: '1 1 0', minWidth: 0, padding: '8px 6px', fontSize: 12.5, fontWeight: 600, background: 'transparent', color: C.muted, border: 'none', cursor: 'pointer', borderRadius: 7, fontFamily: 'inherit', whiteSpace: 'nowrap' },
+  toggleActive: { background: 'rgba(0,202,106,0.12)', color: C.green },
 
   rank: { fontSize: 14, width: 28, textAlign: 'center', flexShrink: 0, color: C.statVal },
 
@@ -1572,7 +1563,7 @@ const s: Record<string, React.CSSProperties> = {
   backdrop: { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.72)', zIndex: 2000 },
   panel: {
     position: 'fixed', bottom: 0, left: 0, right: 0,
-    background: 'rgb(24, 24, 24)', border: `1px solid ${C.border}`, borderBottom: 'none',
+    background: '#111413', border: `1px solid ${C.border}`, borderBottom: 'none',
     borderTopLeftRadius: 20, borderTopRightRadius: 20,
     padding: '36px 24px 52px', zIndex: 2001,   // above Leaflet's panes (~1000)
     maxHeight: '80vh', overflowY: 'auto',
@@ -1591,12 +1582,6 @@ const s: Record<string, React.CSSProperties> = {
     background: C.surface, border: `1px solid ${C.border}`, borderRadius: 10,
   },
 
-  shareBtn: {
-    width: '100%', marginTop: 14, padding: '11px 0',
-    background: '#000', border: '1px solid #333', borderRadius: 10,
-    color: C.text, fontWeight: 'bold', fontSize: 14, cursor: 'pointer',
-    display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-  },
 
   // Install-to-home-screen bottom bar (mobile only)
   installBanner: {

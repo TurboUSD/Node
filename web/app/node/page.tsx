@@ -8,24 +8,19 @@
 // the page ends with a live slice of the network (stats, block ticker,
 // compact map) that links back to the main network page.
 
-import { useEffect, useState, useMemo, useRef, useCallback } from 'react'
+import { useEffect, useState, useMemo, useRef, useCallback, type ReactNode } from 'react'
 import Link from 'next/link'
 import { supabase } from '@/lib/supabase'
-import SiteHeader from '@/components/SiteHeader'
+import NetworkState from '@/components/NetworkState'
+import { Swipe } from '@/components/tusd-chrome'
 
 // ── Brand tokens (same palette as the network page) ───────────────────────────
 const C = {
   green:   '#43e397',
-  onGreen: '#000000',
-  blue:    '#5b8dee',
   yellow:  '#ffcf72',
-  red:     '#ff6b6b',
-  bg:      '#000000',
-  card:    '#121214',   // was #0c0c0c — cards were nearly invisible on black
-  surface: '#1b1b1e',   // was #141414
-  border:  '#2a2a2e',   // was #1c1c1c
-  text:    '#e8e8e8',
-  muted:   '#9096a1',   // was #6e7280 — secondary text was too dark
+  card:    '#111413',
+  border:  'rgba(255, 255, 255, 0.14)',
+  muted:   '#8a8a8a',
 }
 
 const BLOCK_INTERVAL_MS = 60 * 60 * 1000
@@ -85,6 +80,7 @@ function projectLabel(symbol?: string | null, name?: string | null, count?: numb
 export default function NodeProductPage() {
   const [nodes,  setNodes]  = useState<NodeRow[]>([])
   const [blocks, setBlocks] = useState<MiningBlock[]>([])
+  const [state,  setState]  = useState<'loading' | 'ok' | 'error'>('loading')
   const [nowMs,  setNowMs]  = useState(Date.now())
   const [lightbox, setLightbox] = useState<string | null>(null)   // fullsize image popup
 
@@ -93,8 +89,11 @@ export default function NodeProductPage() {
       supabase.from('public_node_directory').select('node_code,display_name,is_verified,is_online,total_tusd_earned,blocks_won,created_at,lat,lng'),
       supabase.from('public_mining_feed').select('*').order('block_number', { ascending: false }).limit(24),
     ])
+    // a refresh that fails keeps the figures already on screen
+    if (n.error || b.error) { setState(s => (s === 'ok' ? s : 'error')); return }
     setNodes((n.data ?? []) as NodeRow[])
     setBlocks((b.data ?? []) as MiningBlock[])
+    setState('ok')
   }, [])
 
   useEffect(() => {
@@ -131,173 +130,148 @@ export default function NodeProductPage() {
   const minsLeft  = Math.ceil(msLeft / 60_000)
 
   return (
-    <div style={s.root}>
+    <>
       {/* Hidden-scrollbar rule for the draggable block lane (WebKit needs a
           real stylesheet — there's no inline ::-webkit-scrollbar). */}
       <style>{`.np-lane::-webkit-scrollbar{display:none}`}</style>
 
-      {/* ── Header ── */}
-      <SiteHeader />
-
-      {/* ── Hero ── */}
-      <section style={s.hero}>
-        <div style={s.heroText}>
-          <div style={s.kicker}>Real hardware · Unstable signal</div>
-          <h1 style={s.heroTitle}>The desk terminal of the <span style={{ color: C.green }}>₸USD</span> economy</h1>
-          <p style={s.heroSub}>
-            A 4-inch touch display that sits on your desk, joins the TurboUSD network, and mines
-            ₸USD every hour just for being online. In between blocks it&apos;s your market ticker,
-            your clock and alarm, your NFT gallery and the most honest inflation monitor money can buy.
-          </p>
-          <div style={s.ctaRow}>
-            <Link href="/" className="tc-btn tc-btn--primary">₸USD Network</Link>
-            <a href="/setup" className="tc-btn tc-btn--ghost">Flash NodeOS</a>
+      <main className="tc-chrome">
+        {/* ── Hero ── */}
+        <section className="relative overflow-hidden border-b border-line pb-14 pt-10 sm:pb-20 sm:pt-16">
+          <div className="grid-bg absolute inset-0" aria-hidden />
+          <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,30rem)] lg:items-center lg:gap-12">
+            <div className="min-w-0">
+              <p className="eyebrow eyebrow--turbo">Real hardware · Unstable signal</p>
+              <h1 className="display mt-4 max-w-4xl text-[2rem] leading-[1.06] sm:text-5xl lg:text-6xl">
+                The desk terminal <span className="turbo-text -mb-[0.15em] block pb-[0.15em]">of the ₸USD economy.</span>
+              </h1>
+              <p className="mt-5 max-w-2xl text-[15px] leading-relaxed text-ink-2 sm:text-base">
+                A 4-inch touch display that sits on your desk, joins the TurboUSD network and can mine ₸USD just by being
+                online: every hour, one node wins the block. The rest of the time it is your market ticker, your alarm
+                clock, your NFT gallery and a brutally honest inflation monitor.
+              </p>
+              <Buttons className="mt-7" />
+              <p className="mt-5 max-w-xl text-[13px] leading-relaxed text-muted">
+                Runs on the Seeed SenseCAP Indicator D1: off-the-shelf hardware, no soldering, flashed from your browser.
+              </p>
+            </div>
+            <div className="mt-10 flex min-w-0 justify-center lg:mt-0">
+              <DeviceRenderCarousel />
+            </div>
           </div>
-          <p style={{ fontSize: 11, color: C.muted, marginTop: 14 }}>
-            Runs on the Seeed SenseCAP Indicator D1. Off-the-shelf hardware, no soldering,
-            flashed from your browser in two minutes.
-          </p>
-        </div>
-        <div style={s.heroImgWrap}>
-          <DeviceRenderCarousel />
-        </div>
-      </section>
+        </section>
 
-      {/* ── Feature grid ── */}
-      <section style={s.section}>
-        <div style={s.kicker}>One device, many screens</div>
-        <h2 style={s.h2}>Everything it does, out of the box</h2>
-        <p style={s.sectionSub}>Swipe between screens on the touch panel. Every one of them is live, configurable from the web, and synced to your node.</p>
-        <div style={s.featureGrid}>
-          <Feature icon="⛏" title="Mines ₸USD" color={C.green}
-            text="Every hour the network opens a block and one online node wins it. Keep your node on your desk, keep it online, stack ₸USD. Verified nodes appear on the public leaderboard and world map." />
-          <Feature icon="📈" title="Live tickers" color={C.yellow}
-            text="Track ₸USD and any tokens you pick, with logos, sparklines and expandable candlestick charts. Set market-cap alerts that ring the device like an alarm when a token crosses your line." />
-          <Feature icon="⏰" title="Clock & alarm" color={C.blue}
-            text="A proper bedside clock: big time, date, weekday alarms with a real buzzer. The screen wakes up on its own when the alarm fires, even from sleep." />
-          <Feature icon="🖼" title="NFT gallery" color={C.blue}
-            text="Your Ethereum NFTs and Bitcoin Ordinals in 1×1, 2×2 or 3×3 grids with live floors, floor-price alerts and a fullscreen photo-frame mode. Point it at your wallet or pin exactly what you want on display." />
-          <Feature icon="💸" title="Inflation game" color={C.red}
-            text="Watch $10,000 lose purchasing power in real time, at the current US debt-derived rate, down to the fourth decimal, tick by tick. Painfully honest. Switch to 1-100 year horizons when you want the long view." />
-          <Feature icon="🏛" title="US debt clock" color={C.red}
-            text="The total US national debt, live and climbing, with a chart of how it got there and per-second / per-minute / per-hour rates since any window you choose." />
-        </div>
-      </section>
+        {/* ── What it does ── */}
+        <Block eyebrow="One device, many screens" title="Everything it does," accent="out of the box."
+          intro="Swipe between screens on the touch panel. Every one is live, set up from the web and synced to your node.">
+          <Swipe className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {FEATURES.map(f => (
+              <article key={f.title} className="panel h-full p-5 sm:p-6">
+                <span className="flex h-11 w-11 items-center justify-center rounded-xl border border-turbo/40 bg-turbo-dim text-turbo-2">
+                  <svg viewBox="0 0 24 24" className="h-[22px] w-[22px]" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>{f.icon}</svg>
+                </span>
+                <h3 className="mt-4 text-lg font-semibold tracking-tight text-ink">{f.title}</h3>
+                <p className="mt-2 text-[14px] leading-relaxed text-ink-2">{f.text}</p>
+              </article>
+            ))}
+          </Swipe>
+        </Block>
 
-      {/* ── Hardware ── */}
-      <section style={s.section}>
-        <div style={s.kicker}>Under the hood</div>
-        <h2 style={s.h2}>Serious little machine</h2>
-        <div style={s.specRow}>
-          <Spec value="4&quot;" label="480×480 IPS touch" />
-          <Spec value="ESP32-S3" label="dual-core + 8 MB PSRAM" />
-          <Spec value="RP2040" label="co-processor & buzzer" />
-          <Spec value="Wi-Fi" label="that's all it needs" />
-        </div>
-        {/* On mobile the device photos span the full width of the section. */}
-        <style>{`
-          @media (max-width: 640px) {
-            .hw-col { width: 100%; flex-basis: 100%; }
-            .hw-img { width: 100% !important; max-width: 100% !important; }
-          }
-        `}</style>
-        <div style={s.hwSplit}>
-          <div className="hw-col" style={{ display: 'flex', flexDirection: 'column', gap: 12, flexShrink: 0 }}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={DEVICE_IMG_BACK} alt="SenseCAP Indicator D1 back: button, Grove ports, USB-C"
-              className="hw-img" style={s.hwImg} onClick={() => setLightbox(DEVICE_IMG_BACK)} />
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={DEVICE_IMG_ALT} alt="SenseCAP Indicator D1 edge: internal button, USB-C, microSD, antenna"
-              className="hw-img" style={s.hwImg} onClick={() => setLightbox(DEVICE_IMG_ALT)} />
+        {/* ── Hardware ── */}
+        <Block eyebrow="Under the hood" title="A serious" accent="little machine.">
+          <div className="grid gap-8 lg:grid-cols-2 lg:items-center lg:gap-12">
+            <div className="grid grid-cols-2 gap-3 sm:gap-4">
+              {HARDWARE.map(h => (
+                <button key={h.src} type="button" onClick={() => setLightbox(h.src)} aria-label="Enlarge the picture"
+                  className="flex aspect-[5/4] cursor-zoom-in items-center overflow-hidden rounded-[14px] border border-white/15 bg-white">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={h.src} alt={h.alt} loading="lazy" className="h-full w-full scale-[1.4] object-contain" />
+                </button>
+              ))}
+            </div>
+            <div className="min-w-0">
+              <dl className="grid grid-cols-2 gap-3 sm:gap-4">
+                {SPECS.map(x => (
+                  <div key={x.label} className="panel px-4 py-3.5">
+                    <dt className="text-lg font-semibold text-ink sm:text-xl">{x.value}</dt>
+                    <dd className="mt-1 text-[12.5px] leading-snug text-muted">{x.label}</dd>
+                  </div>
+                ))}
+              </dl>
+              <div className="mt-6 space-y-4 text-[15px] leading-relaxed text-ink-2">
+                <p>
+                  An ESP32-S3 drives the panel and an RP2040 looks after the buzzer and the expansion ports, where optional
+                  temperature and humidity sensors plug straight in.
+                </p>
+                <p>
+                  No accounts, no subscriptions, no cloud lock-in. Buy the hardware, open the web flasher and your node is
+                  registered in minutes. Everything is managed from a simple web page that syncs to the device.
+                </p>
+              </div>
+            </div>
           </div>
-          <div style={{ flex: 1, minWidth: 260 }}>
-            <p style={s.p}>
-              The Node runs on the Seeed SenseCAP Indicator D1: an ESP32-S3 driving the round-corner
-              IPS panel, paired with an RP2040 that handles the buzzer and expansion ports. Optional
-              Grove sensors (temperature &amp; humidity) plug straight in.
+        </Block>
+
+        {/* ── Open source and other projects ── */}
+        <Block eyebrow="NodeOS" title="Built by TurboUSD." accent="Open to everyone.">
+          <Swipe className="grid gap-4 sm:grid-cols-2">
+            <article className="panel flex h-full flex-col p-5 sm:p-7">
+              <h3 className="text-xl font-semibold tracking-tight text-ink">Open source, top to bottom</h3>
+              <p className="mt-3 text-[15px] leading-relaxed text-ink-2">
+                The operating system was written from scratch by the TurboUSD team and released in full: the firmware for both
+                chips, the mining backend and this very website, all in one repository. Read it, audit it, improve it.
+              </p>
+              <div className="mt-auto pt-6">
+                <a href={GITHUB_URL} target="_blank" rel="noreferrer" className="tcx-btn tcx-btn--ghost">Read the code</a>
+              </div>
+            </article>
+            <article className="panel flex h-full flex-col p-5 sm:p-7">
+              <h3 className="text-xl font-semibold tracking-tight text-ink">Make it your project&apos;s</h3>
+              <p className="mt-3 text-[15px] leading-relaxed text-ink-2">
+                Any community can swap the branding, the default tickers and the stats screens, and keep this mining network or
+                run its own. If your token, DAO or collection wants a place on people&apos;s desks, the software is already written.
+              </p>
+              <div className="mt-auto pt-6">
+                <a href={GITHUB_URL} target="_blank" rel="noreferrer" className="tcx-btn tcx-btn--ghost">Start from the source</a>
+              </div>
+            </article>
+          </Swipe>
+        </Block>
+
+        {/* ── Live network slice ── */}
+        <Block eyebrow="It is already running" title="The network," accent="right now.">
+          {state !== 'ok' ? <NetworkState state={state} onRetry={refresh} /> : (
+            <>
+              <dl className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+                <Stat label="Total nodes" value={nodes.length.toLocaleString('en-US')} />
+                <Stat label="Online now" value={onlineCount.toLocaleString('en-US')} live />
+                <Stat label="Blocks mined" value={totalBlocks.toLocaleString('en-US')} />
+                <Stat label="Mined so far" value={`₸${Math.round(totalTusd).toLocaleString('en-US')}`} />
+              </dl>
+              <div className="mt-6">
+                <BlocksStrip mined={minedOldestFirst} pending={pendingBlock} circlePct={circlePct} minsLeft={minsLeft} />
+                <MiniMap nodes={nodes} />
+              </div>
+            </>
+          )}
+          <div className="mt-8 flex justify-center">
+            <Link href="/" className="tcx-btn tcx-btn--primary">Explore the full network</Link>
+          </div>
+        </Block>
+
+        {/* ── Final CTA ── */}
+        <section className="border-t border-line">
+          <div className="mx-auto max-w-7xl px-4 py-16 text-center sm:px-6 sm:py-24">
+            <h2 className="display fit-line text-[1.45rem] leading-[1.15] sm:text-[2.3rem] lg:text-[2.75rem]" data-fit-min="13">
+              Ready to put one on your desk?
+            </h2>
+            <Buttons className="mt-7 justify-center" />
+            <p className="mx-auto mt-7 max-w-md text-[13px] leading-relaxed text-muted">
+              ₸USD rewards are for fun, not financial advice. The only guaranteed yield is a very cool desk.
             </p>
-            <p style={s.p}>
-              No accounts, no subscriptions, no cloud lock-in. Buy the hardware anywhere, open the
-              web flasher, and your node is registered and mining in minutes. All settings (tickers,
-              NFTs, screens, alarm) are managed from a simple web page and sync to the device automatically.
-            </p>
-            <a href={SEEED_STORE_URL} target="_blank" rel="noreferrer" className="tc-btn tc-btn--primary" style={{ marginTop: 4 }}>
-              Get the hardware →
-            </a>
           </div>
-        </div>
-      </section>
-
-      {/* ── Open source / OS ── */}
-      <section style={s.section}>
-        <div style={s.kicker}>NodeOS</div>
-        <h2 style={s.h2}>Built by TurboUSD. Open to everyone.</h2>
-        <p style={s.p}>
-          The entire operating system was developed from scratch by the TurboUSD team and released
-          fully open-source: firmware for both chips, the mining backend and this very website.
-          Read it, audit it, fork it, improve it. No blobs, no secrets.
-        </p>
-        <p style={s.p}>
-          Everything lives at <a href={GITHUB_URL} target="_blank" rel="noreferrer" style={s.inlineLink}>github.com/turbousd/node</a>:
-          firmware, backend and web in one repo, with CI-built images you can flash straight from the browser.
-        </p>
-      </section>
-
-      {/* ── For other projects ── */}
-      <section style={s.sectionAlt}>
-        <div style={{ maxWidth: 800, margin: '0 auto', padding: '0 20px' }}>
-          <div style={s.kicker}>Not just for us</div>
-          <h2 style={s.h2}>Adopt it for your own project</h2>
-          <p style={s.p}>
-            NodeOS was designed so any community can make it theirs: swap the branding, the default
-            tickers and the stats screens, keep the mining network or run your own. If your token,
-            DAO or collection wants physical presence on people&apos;s desks, this is the shortest path
-            to it: the hardware is off-the-shelf and the software is already written.
-          </p>
-          <p style={s.p}>
-            Everything is MIT-style permissive. Keeping a small &quot;powered by TurboUSD NodeOS&quot;
-            reference is appreciated, but it&apos;s yours to build with.
-          </p>
-          <a href={GITHUB_URL} target="_blank" rel="noreferrer" className="tc-btn tc-btn--ghost">Start from the source</a>
-        </div>
-      </section>
-
-      {/* ── Live network slice ── */}
-      <section style={s.section}>
-        <div style={s.kicker}>It&apos;s already running</div>
-        <h2 style={s.h2}>The network, right now</h2>
-
-        <div style={s.statsBar}>
-          <StatPill label="Total nodes" value={nodes.length}         color={C.text}  />
-          <StatPill label="Online now"  value={onlineCount}          color={C.green} />
-          <StatPill label="Blocks mined" value={totalBlocks}         color={C.yellow} />
-          <StatPill label="₸ distributed" value={`₸${totalTusd.toFixed(0)}`} color={C.green} />
-        </div>
-
-        {/* Blocks strip — same layout as the network page: mined lane flows on
-            the left, dashed divider, pending block pinned on the right.
-            Scrollbar hidden; the lane is click-drag scrollable (and swipes
-            natively on touch). */}
-        <BlocksStrip mined={minedOldestFirst} pending={pendingBlock} circlePct={circlePct} minsLeft={minsLeft} />
-
-        <MiniMap nodes={nodes} />
-
-        <div style={{ display: 'flex', justifyContent: 'center', marginTop: 18 }}>
-          <Link href="/" className="tc-btn tc-btn--primary">Explore the full network</Link>
-        </div>
-      </section>
-
-      {/* ── Final CTA ── */}
-      <section style={{ ...s.section, textAlign: 'center', paddingBottom: 90 }}>
-        <h2 style={{ ...s.h2, fontSize: 30 }}>Ready to put one on your desk?</h2>
-        <div style={{ ...s.ctaRow, justifyContent: 'center', marginTop: 20 }}>
-          <a href={SEEED_STORE_URL} target="_blank" rel="noreferrer" className="tc-btn tc-btn--primary">Get the hardware</a>
-          <a href="/setup" className="tc-btn tc-btn--ghost">Flash NodeOS</a>
-        </div>
-        <p style={{ fontSize: 11, color: C.muted, marginTop: 22 }}>
-          ₸USD rewards are for fun, not financial advice. The only guaranteed yield is a very cool desk.
-        </p>
-      </section>
+        </section>
+      </main>
 
       {/* ── Fullsize image popup ── */}
       {lightbox && (
@@ -307,10 +281,93 @@ export default function NodeProductPage() {
           <button aria-label="Close" onClick={() => setLightbox(null)} style={s.lightboxClose}>✕</button>
         </div>
       )}
+    </>
+  )
+}
+
+// ── Page pieces, in turbousd.com's own classes (components/tusd-chrome) ───────
+/** what a visitor can do here: the main thing on the right */
+function Buttons({ className = '' }: { className?: string }) {
+  return (
+    <div className={`btn-row ${className}`}>
+      <Link href="/setup" className="tcx-btn tcx-btn--ghost">Flash NodeOS</Link>
+      <a href={SEEED_STORE_URL} target="_blank" rel="noreferrer" className="tcx-btn tcx-btn--primary">Get the hardware</a>
     </div>
   )
 }
 
+function Block({ eyebrow, title, accent, intro, children }: { eyebrow: string; title: string; accent: string; intro?: string; children: ReactNode }) {
+  return (
+    <section className="border-t border-line first-of-type:border-t-0">
+      <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-24">
+        <div className="max-w-3xl">
+          <p className="eyebrow eyebrow--turbo">{eyebrow}</p>
+          <h2 className="display mt-3 text-[1.6rem] leading-[1.1] sm:text-[2.3rem] lg:text-[2.75rem]">
+            {title} <span className="turbo-text -mb-[0.15em] block pb-[0.15em]">{accent}</span>
+          </h2>
+          {intro ? <p className="mt-4 text-[15px] leading-relaxed text-ink-2 sm:text-base">{intro}</p> : null}
+        </div>
+        <div className="mt-8 sm:mt-10">{children}</div>
+      </div>
+    </section>
+  )
+}
+
+function Stat({ label, value, live = false }: { label: string; value: string; live?: boolean }) {
+  return (
+    <div className="panel px-4 py-4 sm:px-5">
+      <dt className="flex items-center gap-2 text-[12.5px] text-muted">
+        {live ? <span className="h-1.5 w-1.5 rounded-full bg-turbo-2" /> : null}{label}
+      </dt>
+      <dd className="data mt-1.5 text-2xl font-semibold text-ink sm:text-3xl">{value}</dd>
+    </div>
+  )
+}
+
+const FEATURES: { title: string; text: string; icon: ReactNode }[] = [
+  {
+    title: 'Mines ₸USD',
+    text: 'Every hour the network opens a block and one online node wins it. Verified nodes appear on the public leaderboard and the world map.',
+    icon: <><path d="M12 3 20 7.5v9L12 21l-8-4.5v-9z" /><path d="M4 7.5 12 12l8-4.5M12 12v9" /></>,
+  },
+  {
+    title: 'Live tickers',
+    text: '₸USD and any token you pick, with sparklines and candlestick charts. Market cap alerts ring the device like an alarm.',
+    icon: <><path d="M3 17.5 9 11l4 4 8-8.5" /><path d="M15.5 6.5H21V12" /></>,
+  },
+  {
+    title: 'Clock and alarm',
+    text: 'A proper bedside clock: big time, date and weekday alarms with a real buzzer. The screen wakes up on its own, even from sleep.',
+    icon: <><circle cx="12" cy="13" r="7.5" /><path d="M12 9v4.2l2.8 1.6M4.5 4.5 2.5 6.5M19.5 4.5l2 2" /></>,
+  },
+  {
+    title: 'NFT gallery',
+    text: 'Your Ethereum NFTs and Bitcoin Ordinals in a grid or as a fullscreen photo frame, with live floors and floor-price alerts.',
+    icon: <><rect x="3.5" y="4.5" width="17" height="15" rx="2.5" /><path d="m4 16.5 4.8-4.6 3.7 3.4 2.6-2.3 5 4.4" /><circle cx="15.5" cy="9" r="1.3" /></>,
+  },
+  {
+    title: 'Inflation game',
+    text: 'Watch $10,000 lose purchasing power in real time, down to the fourth decimal, tick by tick. Switch to 100 years for the long view.',
+    icon: <><path d="M3 6.5 9 13l4-4 8 8.5" /><path d="M15.5 17.5H21V12" /></>,
+  },
+  {
+    title: 'US debt clock',
+    text: 'The US national debt, live and climbing, with a chart of how it got there and its rate per second, per minute and per hour.',
+    icon: <><path d="M3.5 9 12 4l8.5 5zM5 20h14M6.5 9v8M10.2 9v8M13.8 9v8M17.5 9v8" /></>,
+  },
+]
+
+const SPECS = [
+  { value: '4″', label: 'IPS touch panel, 480×480' },
+  { value: 'ESP32-S3', label: 'Dual core, 8 MB PSRAM' },
+  { value: 'RP2040', label: 'Co-processor and buzzer' },
+  { value: 'Wi-Fi', label: 'That is all it needs' },
+]
+
+const HARDWARE = [
+  { src: DEVICE_IMG_BACK, alt: 'SenseCAP Indicator D1, back: button, Grove ports and USB-C' },
+  { src: DEVICE_IMG_ALT, alt: 'SenseCAP Indicator D1, edge: internal button, USB-C, microSD and antenna' },
+]
 
 // ── Animated device hero ──────────────────────────────────────────────────────
 // ── Device hero: auto-swiping carousel of the real device renders ─────────────
@@ -460,9 +517,9 @@ function BlocksStrip({ mined, pending, circlePct, minsLeft }: {
             <div style={s.blockNum}>#{b.block_number}</div>
             <div style={s.blockAgo}>{b.mined_at ? timeSince(b.mined_at) : ''}</div>
             {/* Winner name — prominent, where the reward used to be */}
-            <div style={s.blockWinnerBig}>{b.winner_display_name ?? '—'}</div>
+            <div translate="no" style={s.blockWinnerBig}>{b.winner_display_name ?? '—'}</div>
             {/* Winner's favourite community + "(+N)" extra communities they added */}
-            <div style={s.blockWinner}>{projectLabel(b.winner_project_symbol, b.winner_project_name, b.winner_project_count)}</div>
+            <div translate="no" style={s.blockWinner}>{projectLabel(b.winner_project_symbol, b.winner_project_name, b.winner_project_count)}</div>
             <div style={s.blockCountry}>{b.winner_country || ' '}</div>
           </div>
         ))}
@@ -483,35 +540,6 @@ function BlocksStrip({ mined, pending, circlePct, minsLeft }: {
           <div style={s.blockCountry}>Pending miner</div>
         </div>
       )}
-    </div>
-  )
-}
-
-// ── Small components ──────────────────────────────────────────────────────────
-function Feature({ icon, title, text, color }: { icon: string; title: string; text: string; color: string }) {
-  return (
-    <div style={s.featureCard}>
-      <div style={{ fontSize: 26, lineHeight: 1 }}>{icon}</div>
-      <div style={{ fontSize: 15, fontWeight: 700, color, margin: '10px 0 6px' }}>{title}</div>
-      <div style={{ fontSize: 13, color: '#a8adb8', lineHeight: 1.55 }}>{text}</div>
-    </div>
-  )
-}
-
-function Spec({ value, label }: { value: string; label: string }) {
-  return (
-    <div style={s.specPill}>
-      <div style={{ fontSize: 18, fontWeight: 'bold', color: C.text }} dangerouslySetInnerHTML={{ __html: value }} />
-      <div style={{ fontSize: 10, color: C.muted, marginTop: 3, textTransform: 'uppercase', fontFamily: 'var(--tc-label)', letterSpacing: 0.6 }}>{label}</div>
-    </div>
-  )
-}
-
-function StatPill({ label, value, color }: { label: string; value: number | string; color: string }) {
-  return (
-    <div style={s.statPill}>
-      <div style={{ fontSize: 20, fontWeight: 'bold', color }}>{value}</div>
-      <div style={{ fontSize: 10, color: C.muted, marginTop: 2, textTransform: 'uppercase', fontFamily: 'var(--tc-label)', letterSpacing: 0.8 }}>{label}</div>
     </div>
   )
 }
@@ -606,75 +634,14 @@ function MiniMap({ nodes }: { nodes: NodeRow[] }) {
 
 // ── Styles ────────────────────────────────────────────────────────────────────
 const s: Record<string, React.CSSProperties> = {
-  root: { minHeight: '100vh', background: C.bg, color: C.text, fontFamily: 'var(--tc-sans)' },
-
-  header: {
-    borderBottom: `1px solid ${C.border}`, position: 'sticky', top: 0, zIndex: 100,
-    background: 'rgba(0,0,0,0.92)', backdropFilter: 'blur(12px)',
-  },
-  headerInner: {
-    maxWidth: 1100, margin: '0 auto', padding: '0 20px', height: 56,
-    display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-  },
-  logo:     { fontSize: 18, fontWeight: 'bold', letterSpacing: -0.5 },
-  navLink:  { color: C.muted, fontSize: 13, fontWeight: 600, textDecoration: 'none', whiteSpace: 'nowrap' },
-  setupBtn: { padding: '7px 18px', background: C.green, color: C.onGreen, borderRadius: 20, fontWeight: 'bold', fontSize: 13, textDecoration: 'none', whiteSpace: 'nowrap' },
-
-  hero: {
-    maxWidth: 1000, margin: '0 auto', padding: '64px 20px 30px',
-    display: 'flex', alignItems: 'center', gap: 36, flexWrap: 'wrap',
-  },
-  heroText:  { flex: '1 1 380px', minWidth: 300 },
-  kicker:    { fontSize: 13, fontWeight: 600, color: C.green, textTransform: 'uppercase', fontFamily: 'var(--tc-label)', letterSpacing: '0.18em', marginBottom: 12 },
-  heroTitle: { fontSize: 40, fontWeight: 600, lineHeight: 1.05, letterSpacing: '-0.03em', margin: 0, textWrap: 'balance' },
-  heroSub:   { fontSize: 15, color: '#a8adb8', lineHeight: 1.6, marginTop: 18, maxWidth: 480 },
-  ctaRow:    { display: 'flex', gap: 10, marginTop: 26, flexWrap: 'wrap' },
-  ctaPrimary: {
-    padding: '11px 22px', background: C.green, color: C.onGreen, borderRadius: 24,
-    fontWeight: 'bold', fontSize: 14, textDecoration: 'none', whiteSpace: 'nowrap',
-  },
-  ctaSecondary: {
-    padding: '11px 22px', background: 'transparent', color: C.text, borderRadius: 24,
-    border: `1px solid #2c2c2c`, fontWeight: 600, fontSize: 14, textDecoration: 'none', whiteSpace: 'nowrap',
-  },
-  heroImgWrap: { flex: '1 1 320px', minWidth: 280, display: 'flex', justifyContent: 'center' },
-
-  section:    { maxWidth: 800, margin: '0 auto', padding: '56px 20px 8px' },
-  sectionAlt: { background: '#070a08', borderTop: `1px solid ${C.border}`, borderBottom: `1px solid ${C.border}`, padding: '56px 0 48px', marginTop: 56 },
-  h2:         { fontSize: 28, fontWeight: 600, letterSpacing: '-0.03em', margin: '0 0 8px' },
-  sectionSub: { fontSize: 14, color: C.muted, margin: '0 0 26px', lineHeight: 1.6 },
-  p:          { fontSize: 14, color: '#a8adb8', lineHeight: 1.7, margin: '0 0 16px', maxWidth: 640 },
-  inlineLink: { color: C.green, textDecoration: 'none', fontWeight: 600 },
-
-  featureGrid: {
-    display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: 12,
-  },
-  featureCard: {
-    background: C.card, border: `1px solid ${C.border}`, borderRadius: 14, padding: '18px 18px 20px',
-  },
-
-  specRow: { display: 'flex', gap: 10, flexWrap: 'wrap', margin: '18px 0 28px' },
-  specPill: {
-    background: C.card, border: `1px solid ${C.border}`, borderRadius: 12,
-    padding: '12px 18px', flex: '1 1 130px', textAlign: 'center', minWidth: 120,
-  },
-  hwSplit: { display: 'flex', gap: 28, alignItems: 'center', flexWrap: 'wrap' },
-  hwImg:   { width: 260, maxWidth: '100%', height: 'auto', borderRadius: 16, flexShrink: 0, cursor: 'zoom-in', background: '#fff' },
-
   lightbox: {
     position: 'fixed', inset: 0, zIndex: 3000, background: 'rgba(0,0,0,.85)',
     display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, cursor: 'zoom-out',
   },
   lightboxClose: {
     position: 'absolute', top: 18, right: 22, width: 36, height: 36, borderRadius: '50%',
-    background: C.surface, border: `1px solid ${C.border}`, color: C.text,
+    background: C.card, border: `1px solid ${C.border}`, color: '#f5f5f5',
     fontSize: 15, cursor: 'pointer',
-  },
-
-  statsBar: { display: 'flex', gap: 8, flexWrap: 'wrap', margin: '18px 0 16px' },
-  statPill: {
-    background: C.card, border: `1px solid ${C.border}`, borderRadius: 12,
-    padding: '12px 8px', textAlign: 'center', flex: '1 1 0', minWidth: 110,
   },
 
   // Blocks strip: mined lane | dashed divider | pending. Matches the network
@@ -696,14 +663,14 @@ const s: Record<string, React.CSSProperties> = {
                   boxShadow: '-3px 4px 0 #143f26, -6px 8px 0 #143f26, -8px 12px 0 #143f26, -9px 15px 13px rgba(0,0,0,0.5)' },
   blockPending: { background: '#4d3c15', border: `1px solid ${C.yellow}66`, marginLeft: 6,
                   boxShadow: '-3px 4px 0 #3a2c0f, -6px 8px 0 #3a2c0f, -8px 12px 0 #3a2c0f, -9px 15px 13px rgba(0,0,0,0.5)' },
-  blockNum:     { fontSize: 12, fontWeight: 700, color: '#e8e8ea', letterSpacing: 0.5 },
-  blockAgo:     { fontSize: 9,  color: '#a4a8b2' },
+  blockNum:     { fontSize: 12, fontWeight: 700, color: '#f5f5f5', letterSpacing: 0.5 },
+  blockAgo:     { fontSize: 10, color: '#b5b5b5' },
   blockReward:  { fontSize: 16, fontWeight: 'bold', color: C.green },
   // Winner name — prominent, sits where the reward used to be on mined tiles
   blockWinnerBig: { fontSize: 10.5, fontWeight: 'bold', color: C.green, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 96 },
   // Winner's favourite community — sits where the winner name used to be
   blockWinner:  { fontSize: 11, fontWeight: 600, color: '#e8e8e8', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 92 },
-  blockCountry: { fontSize: 9, color: '#a4a8b2', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 92 },
+  blockCountry: { fontSize: 10, color: '#b5b5b5', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 92 },
 
   miniMapWrap: {
     // Full 240 on desktop; ~25% shorter on phones (48vw ≈ 180 on a ~390px

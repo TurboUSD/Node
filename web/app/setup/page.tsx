@@ -17,11 +17,11 @@ const C = {
   green:   '#43e397',
   onGreen: '#000000',
   bg:      '#000000',
-  card:    '#0c0c0c',
-  surface: '#141414',
-  border:  '#1c1c1c',
-  text:    '#e8e8e8',
-  muted:   '#6e7280',
+  card:    '#111413',
+  surface: '#191d1b',
+  border:  'rgba(255,255,255,0.14)',
+  text:    '#f5f5f5',
+  muted:   '#8a8a8a',
   yellow:  '#ffcf72',
   red:     '#ff6b6b',
 }
@@ -31,6 +31,10 @@ export default function SetupPage() {
   const [latest, setLatest] = useState<LatestRelease | null>(null)
   const [latestError, setLatestError] = useState(false)
   const [refImageOpen, setRefImageOpen] = useState(false)
+  // the installer is a web component that upgrades itself as soon as its script runs: it is drawn after
+  // hydration, or React finds a button it did not render and throws the whole page away
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => setMounted(true), [])
   const router = useRouter()
 
   // Pull the newest published release straight from GitHub so this page always
@@ -145,7 +149,7 @@ export default function SetupPage() {
                 entirely if the repo ever goes private. The proxy route also
                 serves the four binary parts, so the whole flash flow now has
                 exactly ONE upstream: the latest release. */}
-            <esp-web-install-button
+            {mounted && <esp-web-install-button
               manifest="https://network.turbousd.com/firmware/manifest.json"
             >
               <button slot="activate" className="tc-btn tc-btn--primary" style={{ width: '100%' }}>
@@ -154,7 +158,7 @@ export default function SetupPage() {
               <span slot="unsupported" style={{ color: C.red, fontSize: 13 }}>
                 Your browser doesn't support WebSerial. Please use Chrome or Edge on desktop.
               </span>
-            </esp-web-install-button>
+            </esp-web-install-button>}
           </div>
 
           {/* Explains the flasher's built-in "Erase device?" prompt */}
@@ -223,7 +227,7 @@ export default function SetupPage() {
                   onClick={() => setRefImageOpen(true)}
                   style={{ background: 'none', border: 'none', padding: 0, color: C.yellow, cursor: 'pointer', textDecoration: 'underline', font: 'inherit' }}
                 >
-                  See reference image →
+                  See the reference image
                 </button>
               </li>
               <li>
@@ -340,11 +344,11 @@ export default function SetupPage() {
 
       <script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module" />
 
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         esp-web-install-button { display: block; }
         details > summary { cursor: pointer; }
         input:focus, select:focus, textarea:focus { border-color: ${C.green} !important; outline: none; }
-      `}</style>
+      ` }} />
     </div>
   )
 }
@@ -373,34 +377,31 @@ function Step({ icon, text }: { icon: string; text: string }) {
 }
 
 const s: Record<string, React.CSSProperties> = {
-  root:    { minHeight: '100vh', background: C.bg, color: C.text, fontFamily: 'var(--tc-sans)' },
+  root:    { minHeight: '70vh', background: C.bg, color: C.text, fontFamily: 'var(--tc-sans)' },
   content: { maxWidth: 680, margin: '0 auto', padding: '32px 20px 80px' },
 
   header: {
-    display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-    padding: '0 20px', height: 56, borderBottom: `1px solid ${C.border}`,
-    position: 'sticky', top: 0, background: 'rgba(0,0,0,0.92)',
-    backdropFilter: 'blur(12px)', zIndex: 10,
+    display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
+    width: '100%', maxWidth: 1080, margin: '0 auto', padding: '20px 16px 0', boxSizing: 'border-box',
   },
-  back:     { color: C.muted, textDecoration: 'none', fontSize: 14 },
+  back:     { color: '#c5c5c5', textDecoration: 'none', fontSize: 14, whiteSpace: 'nowrap' },
   logoWrap: { display: 'flex', alignItems: 'center', gap: 10 },
   logoText: { fontSize: 16, fontWeight: 'bold', color: C.text },
 
   hero:      { textAlign: 'center', marginBottom: 36 },
   heroBadge: { display: 'inline-block', background: `${C.green}18`, border: `1px solid ${C.green}40`, color: C.green, fontSize: 10, fontWeight: 'bold', letterSpacing: 2, padding: '4px 10px', borderRadius: 4, marginBottom: 14 },
-  heroTitle: { fontSize: 28, fontWeight: 'bold', marginBottom: 12, letterSpacing: -0.5 },
-  heroSub:   { fontSize: 15, color: C.muted, lineHeight: 1.65, maxWidth: 460, margin: '0 auto' },
+  heroTitle: { fontSize: 32, fontWeight: 600, margin: '0 0 12px', letterSpacing: '-0.03em', lineHeight: 1.06 },
+  heroSub:   { fontSize: 15, color: '#c5c5c5', lineHeight: 1.65, maxWidth: 460, margin: '0 auto' },
 
   returnCard:  { background: C.card, border: `1px solid ${C.border}`, borderRadius: 12, padding: '18px 20px', marginBottom: 32, marginTop: 16 },
   returnLabel: { fontSize: 11, color: C.muted, marginBottom: 8, textTransform: 'uppercase', fontFamily: 'var(--tc-label)', letterSpacing: 1, fontWeight: 600 },
-  returnDesc:  { fontSize: 13, color: '#9aa0b0', marginBottom: 12, marginTop: 0, lineHeight: 1.5 },
+  returnDesc:  { fontSize: 13, color: '#b5b5b5', marginBottom: 12, marginTop: 0, lineHeight: 1.5 },
   codeInput: {
     flex: 1, padding: '10px 14px', background: C.surface, color: C.text,
     border: '1px solid #3a3a3a', borderRadius: 8, fontSize: 16,
     fontFamily: 'var(--tc-mono)', textTransform: 'uppercase', letterSpacing: 4,
   },
-  codeBtn:    { padding: '10px 20px', background: C.surface, color: C.text, border: '1px solid #3a3a3a', borderRadius: 8, fontWeight: 'bold', fontSize: 14, cursor: 'pointer' },
-  returnHint: { fontSize: 12, color: '#9aa0b0', marginTop: 8, marginBottom: 0 },
+  returnHint: { fontSize: 12, color: '#b5b5b5', marginTop: 8, marginBottom: 0 },
 
   card: {
     background: C.card, border: `1px solid ${C.border}`,
@@ -409,19 +410,13 @@ const s: Record<string, React.CSSProperties> = {
   },
   stepHeader: { display: 'flex', alignItems: 'center', gap: 14, marginBottom: 14 },
   stepNum:    { width: 30, height: 30, borderRadius: '50%', border: '2px solid', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15, fontWeight: 'bold', flexShrink: 0 },
-  stepTitle:  { fontSize: 17, fontWeight: 'bold', margin: 0 },
-  stepBody:   { color: C.muted, fontSize: 14, lineHeight: 1.7, margin: '0 0 16px' },
+  stepTitle:  { fontSize: 18, fontWeight: 600, margin: 0 },
+  stepBody:   { color: '#c5c5c5', fontSize: 14, lineHeight: 1.7, margin: '0 0 16px' },
   stepList:   { display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 14 },
 
   browserNote: { background: `${C.yellow}10`, border: `1px solid ${C.yellow}30`, borderRadius: 8, padding: '10px 14px', fontSize: 13, color: C.muted, marginBottom: 14 },
 
   flashBox: { marginBottom: 14 },
-  flashBtn: {
-    width: '100%', padding: '14px 20px',
-    background: 'linear-gradient(135deg, #0a2218, #1a5e38)',
-    color: C.text, border: `1px solid ${C.green}`, borderRadius: 10,
-    fontWeight: 'bold', fontSize: 16, cursor: 'pointer', letterSpacing: 0.5,
-  },
 
   details:        { borderTop: `1px solid ${C.border}`, paddingTop: 14 },
   detailsSummary: { fontSize: 12, color: C.muted, opacity: 0.7 },
@@ -431,7 +426,7 @@ const s: Record<string, React.CSSProperties> = {
 
   link:   { color: C.green, textDecoration: 'none' },
   code:   { background: C.surface, border: `1px solid ${C.border}`, borderRadius: 4, padding: '2px 6px', fontFamily: 'var(--tc-mono)', fontSize: 12, color: C.muted },
-  footer: { textAlign: 'center', fontSize: 13, color: '#9aa0b0', marginTop: 36 },
+  footer: { textAlign: 'center', fontSize: 13, color: '#b5b5b5', marginTop: 36 },
 }
 
 declare global {

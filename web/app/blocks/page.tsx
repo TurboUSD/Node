@@ -9,17 +9,18 @@
 // stacked card list so nothing overflows on mobile.
 
 import { useEffect, useState } from 'react'
+import NetworkState from '@/components/NetworkState'
 import { supabase } from '@/lib/supabase'
 
 const C = {
   green:   '#43e397',
   blue:    '#5b8dee',
   bg:      '#000000',
-  card:    '#0c0c0c',
-  surface: '#141414',
-  border:  '#1c1c1c',
-  text:    '#e8e8e8',
-  muted:   '#6e7280',
+  card:    '#111413',
+  surface: '#191d1b',
+  border:  'rgba(255,255,255,0.14)',
+  text:    '#f5f5f5',
+  muted:   '#8a8a8a',
 }
 
 interface BlockRow {
@@ -57,6 +58,7 @@ export default function BlocksPage() {
   const [page,     setPage]     = useState(0)
   const [pageSize, setPageSize] = useState(25)
   const [loading,  setLoading]  = useState(true)
+  const [failed, setFailed] = useState(false)   // the backend did not answer
   const [winW,     setWinW]     = useState(1024)
 
   useEffect(() => {
@@ -77,7 +79,8 @@ export default function BlocksPage() {
       .not('mined_at', 'is', null)
       .order('block_number', { ascending: false })
       .range(from, from + pageSize - 1)
-      .then(({ data, count }) => {
+      .then(({ data, count, error }) => {
+        setFailed(!!error)
         setRows((data as BlockRow[]) ?? [])
         setTotal(count ?? null)
         setLoading(false)
@@ -93,7 +96,6 @@ export default function BlocksPage() {
     <div style={s.root}>
       <header style={s.header}>
         <a href="/" style={s.back}>← Network</a>
-        <span style={s.logo}>Blocks</span>
       </header>
 
       <div style={s.content}>
@@ -117,18 +119,18 @@ export default function BlocksPage() {
         {loading && rows.length === 0
           ? <p style={s.dim}>Loading…</p>
           : rows.length === 0
-            ? <p style={s.dim}>No blocks mined yet.</p>
+            ? (failed ? <NetworkState state="error" onRetry={() => window.location.reload()} /> : <p style={s.dim}>No blocks mined yet.</p>)
             : wide ? <DesktopTable rows={rows} /> : <MobileList rows={rows} />
         }
 
         <div style={s.navRow}>
           {hasPrev
-            ? <button onClick={() => setPage(p => Math.max(0, p - 1))} style={s.navBtn}>← Previous</button>
-            : <span style={s.navBtnDisabled}>← Previous</span>}
+            ? <button onClick={() => setPage(p => Math.max(0, p - 1))} className="tc-btn tc-btn--ghost" style={{ padding: '0.7rem 1.2rem', fontSize: 14 }}>Previous</button>
+            : <span className="tc-btn tc-btn--ghost" aria-disabled="true" style={{ padding: '0.7rem 1.2rem', fontSize: 14 }}>Previous</span>}
           <span style={s.pageInfo}>{totalPages != null ? `Page ${page + 1} / ${totalPages}` : `Page ${page + 1}`}</span>
           {hasNext
-            ? <button onClick={() => setPage(p => p + 1)} style={s.navBtn}>Next →</button>
-            : <span style={s.navBtnDisabled}>Next →</span>}
+            ? <button onClick={() => setPage(p => p + 1)} className="tc-btn tc-btn--ghost" style={{ padding: '0.7rem 1.2rem', fontSize: 14 }}>Next</button>
+            : <span className="tc-btn tc-btn--ghost" aria-disabled="true" style={{ padding: '0.7rem 1.2rem', fontSize: 14 }}>Next</span>}
         </div>
       </div>
     </div>
@@ -182,24 +184,23 @@ function MobileList({ rows }: { rows: BlockRow[] }) {
 }
 
 const s: Record<string, React.CSSProperties> = {
-  root:    { minHeight: '100vh', background: C.bg, color: C.text, fontFamily: 'var(--tc-sans)' },
-  header:  {
-    display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-    padding: '0 20px', height: 56, borderBottom: `1px solid ${C.border}`,
-    position: 'sticky', top: 0, background: 'rgba(0,0,0,0.92)', backdropFilter: 'blur(12px)', zIndex: 10,
+  root:    { minHeight: '70vh', background: C.bg, color: C.text, fontFamily: 'var(--tc-sans)' },
+  header: {
+    display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
+    width: '100%', maxWidth: 1080, margin: '0 auto', padding: '20px 16px 0', boxSizing: 'border-box',
   },
-  back:    { color: C.muted, textDecoration: 'none', fontSize: 14 },
+  back:    { color: '#c5c5c5', textDecoration: 'none', fontSize: 14, whiteSpace: 'nowrap' },
   logo:    { fontSize: 16, fontWeight: 'bold', color: C.text },
   content: { maxWidth: 900, margin: '0 auto', padding: '24px 16px 80px' },
 
   titleRow: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 14 },
-  h1:       { fontSize: 22, margin: 0 },
+  h1:       { fontSize: 30, fontWeight: 600, letterSpacing: '-0.03em', lineHeight: 1.06, margin: 0 },
   count:    { fontSize: 13, color: C.muted },
   dim:      { color: C.muted, fontSize: 14 },
 
   sizeRow:       { display: 'flex', alignItems: 'center', gap: 6 },
-  sizeBtn:       { padding: '5px 12px', background: C.surface, border: `1px solid ${C.border}`, borderRadius: 16, color: C.muted, fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' },
-  sizeBtnActive: { background: C.green, color: '#000', borderColor: C.green },
+  sizeBtn:       { padding: '7px 12px', background: 'transparent', border: `1px solid ${C.border}`, borderRadius: 8, color: C.muted, fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', outline: 'none' },
+  sizeBtnActive: { background: 'rgba(0,202,106,0.12)', color: C.green, borderColor: 'rgba(0,202,106,0.5)' },
 
   // Table (desktop): flex rows with fixed-ish columns; long cells ellipsise.
   tableWrap: { background: C.card, border: `1px solid ${C.border}`, borderRadius: 12, overflow: 'hidden', marginBottom: 4 },
@@ -221,7 +222,5 @@ const s: Record<string, React.CSSProperties> = {
 
   // Pagination — same neutral dark-gray buttons as the block page prev/next.
   navRow:         { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginTop: 18 },
-  navBtn:         { padding: '11px 20px', background: C.surface, border: `1px solid ${C.border}`, borderRadius: 8, color: C.text, fontSize: 14, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' },
-  navBtnDisabled: { padding: '11px 20px', background: C.card, border: `1px solid ${C.border}`, borderRadius: 8, color: C.muted, fontSize: 14, fontWeight: 700, opacity: 0.6 },
   pageInfo:       { fontSize: 13, color: C.muted },
 }

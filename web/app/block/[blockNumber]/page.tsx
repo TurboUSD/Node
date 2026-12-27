@@ -17,11 +17,11 @@ const C = {
   yellow:  '#ffcf72',
   red:     '#ff6b6b',
   bg:      '#000000',
-  card:    '#0c0c0c',
-  surface: '#141414',
-  border:  '#1c1c1c',
-  text:    '#e8e8e8',
-  muted:   '#6e7280',
+  card:    '#111413',
+  surface: '#191d1b',
+  border:  'rgba(255,255,255,0.14)',
+  text:    '#f5f5f5',
+  muted:   '#8a8a8a',
 }
 
 interface BlockDetail {
@@ -128,7 +128,7 @@ export default function BlockPage({ params }: { params: { blockNumber: string } 
         ) : !block ? (
           <div style={{ textAlign: 'center', padding: '60px 20px' }}>
             <p style={s.dim}>Block #{blockNum} not found or not yet mined.</p>
-            <a href="/network" className="tc-btn tc-btn--ghost" style={{ marginTop: 16 }}>← Back to network</a>
+            <a href="/network" className="tc-btn tc-btn--ghost" style={{ marginTop: 16 }}>Back to the network</a>
           </div>
         ) : block.mined_at === null ? (
           <div style={{ ...s.card, textAlign: 'center', padding: 40 }}>
@@ -232,13 +232,13 @@ export default function BlockPage({ params }: { params: { blockNumber: string } 
             {/* Prev / Next navigation — with a centered link to the full list */}
             <div style={s.navRow}>
               {prevNum != null
-                ? <a href={`/block/${prevNum}`} style={s.navBtn}>← Block #{prevNum}</a>
-                : <span style={s.navBtnDisabled}>← Previous</span>
+                ? <a href={`/block/${prevNum}`} className="tc-btn tc-btn--ghost" style={{ padding: '0.7rem 1.2rem', fontSize: 14 }}>Previous</a>
+                : <span className="tc-btn tc-btn--ghost" aria-disabled="true" style={{ padding: '0.7rem 1.2rem', fontSize: 14 }}>Previous</span>
               }
               <a href="/blocks" style={s.navListLink}>☰ All blocks</a>
               {nextNum != null
-                ? <a href={`/block/${nextNum}`} style={s.navBtn}>Block #{nextNum} →</a>
-                : <span style={s.navBtnDisabled}>Next →</span>
+                ? <a href={`/block/${nextNum}`} className="tc-btn tc-btn--ghost" style={{ padding: '0.7rem 1.2rem', fontSize: 14 }}>Next</a>
+                : <span className="tc-btn tc-btn--ghost" aria-disabled="true" style={{ padding: '0.7rem 1.2rem', fontSize: 14 }}>Next</span>
               }
             </div>
           </>
@@ -273,34 +273,32 @@ function Row({ label, value, mono, color, hint }: {
 // ── Styles ─────────────────────────────────────────────────────────────────────
 
 const s: Record<string, React.CSSProperties> = {
-  root:    { minHeight: '100vh', background: C.bg, color: C.text, fontFamily: 'var(--tc-sans)' },
+  root:    { minHeight: '70vh', background: C.bg, color: C.text, fontFamily: 'var(--tc-sans)' },
   content: { maxWidth: 640, margin: '0 auto', padding: '28px 20px 80px' },
 
   header: {
-    display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-    padding: '0 20px', height: 56, borderBottom: `1px solid ${C.border}`,
-    position: 'sticky', top: 0, background: 'rgba(0,0,0,0.92)',
-    backdropFilter: 'blur(12px)', zIndex: 10,
+    display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
+    width: '100%', maxWidth: 1080, margin: '0 auto', padding: '20px 16px 0', boxSizing: 'border-box',
   },
-  back: { color: C.muted, textDecoration: 'none', fontSize: 14 },
+  back: { color: '#c5c5c5', textDecoration: 'none', fontSize: 14, whiteSpace: 'nowrap' },
   logo: { fontSize: 16, fontWeight: 'bold', color: C.text },
 
   statusRow:   { display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 },
   minedBadge:  { background: `${C.green}18`, border: `1px solid ${C.green}40`, color: C.green, fontSize: 12, fontWeight: 'bold', padding: '4px 10px', borderRadius: 20 },
 
   card: {
-    background: C.card, border: `1px solid ${C.border}`, borderRadius: 12,
+    background: C.card, border: `1px solid ${C.border}`, borderRadius: 14,
     overflow: 'hidden', marginBottom: 16,
   },
   row: {
     display: 'flex', alignItems: 'flex-start', gap: 16,
     padding: '14px 18px', borderBottom: `1px solid ${C.border}`,
   },
-  rowLabel: { width: 110, flexShrink: 0, fontSize: 12, color: C.muted, paddingTop: 1 },
-  rowValue: { flex: 1, fontSize: 14, lineHeight: 1.5, wordBreak: 'break-all' },
+  rowLabel: { width: 96, flexShrink: 0, fontSize: 13, color: C.muted, paddingTop: 1 },
+  rowValue: { flex: 1, fontSize: 14, lineHeight: 1.5, overflowWrap: 'anywhere' },
 
   infoBox: {
-    background: `${C.blue}08`, border: `1px solid ${C.blue}20`, borderRadius: 10,
+    background: C.card, border: `1px solid ${C.border}`, borderRadius: 14,
     padding: '14px 16px', marginBottom: 24,
   },
 
@@ -334,6 +332,4 @@ const s: Record<string, React.CSSProperties> = {
   navListLink:    { color: C.muted, textDecoration: 'none', fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap', flexShrink: 0 },
   // Neutral dark-gray buttons matching the detail-table surface chips — the solid
   // blue stood out too much against the page. Still clearly readable on black.
-  navBtn:         { padding: '11px 20px', background: C.surface, border: `1px solid ${C.border}`, borderRadius: 8, color: C.text, textDecoration: 'none', fontSize: 14, fontWeight: 700, display: 'inline-block', cursor: 'pointer' },
-  navBtnDisabled: { padding: '11px 20px', background: C.card, border: `1px solid ${C.border}`, borderRadius: 8, color: C.muted, fontSize: 14, fontWeight: 700, opacity: 0.6, display: 'inline-block' },
 }

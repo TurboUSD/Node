@@ -11,10 +11,10 @@ import { VerifiedBadge, UnverifiedBadge, GenesisBadge, LocationNote } from './No
 
 const C = {
   green: '#43e397', blue: '#5b8dee', yellow: '#ffcf72',
-  card: 'rgb(24, 24, 24)', border: '#2f2f33', text: '#e8e8ea',
-  muted: '#9096a1',      // was #6e7280 — secondary text was too dark
-  surface: '#1b1b1e',    // stat-card fill, matches the overlay card
-  statVal: '#d2d2d8',    // unified stat value colour (slightly-muted white)
+  card: '#111413', border: 'rgba(255,255,255,0.14)', text: '#f5f5f5',
+  muted: '#8a8a8a',
+  surface: '#191d1b',
+  statVal: '#f5f5f5',
 }
 
 interface NodeRow {
@@ -136,7 +136,7 @@ export default function NodeOverlay({ nodeCode, onClose }: { nodeCode: string; o
               {node.is_online ? 'Online now' : node.last_seen_at ? `Last seen ${timeSince(node.last_seen_at)}` : 'Offline'}
             </div>
 
-            {node.bio && <p style={{ color: C.text, fontSize: 15, lineHeight: 1.7, margin: '0 0 20px' }}>{node.bio}</p>}
+            {node.bio && <p translate="no" style={{ color: C.text, fontSize: 15, lineHeight: 1.7, margin: '0 0 20px' }}>{node.bio}</p>}
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
               <Stat label="Earned" value={`₸${node.total_tusd_earned.toFixed(2)}`} color={C.statVal} />
@@ -145,20 +145,9 @@ export default function NodeOverlay({ nodeCode, onClose }: { nodeCode: string; o
               <Stat label="Since" value={joinDate(node.created_at)} color={C.statVal} />
             </div>
 
-            <div style={{ display: 'flex', gap: 10, marginTop: 18, flexWrap: 'wrap' }}>
-              <button onClick={shareOnX} style={{
-                flex: 1, minWidth: 130, padding: '11px 0', background: '#000', border: '1px solid #333',
-                borderRadius: 10, color: C.text, fontWeight: 'bold', fontSize: 14, cursor: 'pointer',
-                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-              }}>
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-4.714-6.231-5.401 6.231H2.746l7.73-8.835L1.254 2.25H8.08l4.264 5.633 5.9-5.633zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
-                Share on X
-              </button>
-              <a href={`/node/${nodeCode}`} style={{
-                flex: 1, minWidth: 130, padding: '11px 0', background: 'transparent', border: `1px solid ${C.green}`,
-                borderRadius: 10, color: C.green, fontWeight: 'bold', fontSize: 14, textDecoration: 'none',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-              }}>Full profile →</a>
+            <div style={{ display: 'flex', gap: 10, marginTop: 18 }}>
+              <button onClick={shareOnX} className="tc-btn tc-btn--ghost" style={{ flex: '1 1 0', minWidth: 0, padding: '0.8rem 0.6rem' }}>Share on X</button>
+              <a href={`/node/${nodeCode}`} className="tc-btn tc-btn--primary" style={{ flex: '1 1 0', minWidth: 0, padding: '0.8rem 0.6rem' }}>Full profile</a>
             </div>
           </>
         )}

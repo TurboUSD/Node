@@ -22,14 +22,14 @@ const C = {
   greenDim: '#2db876',
   onGreen:  '#000000',
   bg:       '#000000',
-  card:     '#0c0c0c',
-  border:   '#1c1c1c',
-  text:     '#e8e8e8',
-  muted:    '#6e7280',
+  card:     '#111413',
+  border:   'rgba(255,255,255,0.14)',
+  text:     '#f5f5f5',
+  muted:    '#8a8a8a',
   yellow:   '#ffcf72',
   red:      '#ff6b6b',
   blue:     '#5b8dee',
-  surface:  '#141414',
+  surface:  '#191d1b',
 }
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -881,7 +881,7 @@ function Header({ nodeCode, isVerified, stats }: {
       </header>
       {stats && (
         <div style={s.statsBar}>
-          <StatChip label="Uptime"   value={fmtUptime(stats.total_uptime_seconds ?? stats.uptime_seconds ?? 0)} color="#d2d2d8" />
+          <StatChip label="Uptime"   value={fmtUptime(stats.total_uptime_seconds ?? stats.uptime_seconds ?? 0)} color="#f5f5f5" />
           <StatChip label="Earned"   value={`₸${stats.total_tusd_earned.toFixed(2)}`} color="#43e397" />
           <StatChip label="Blocks"   value={String(stats.blocks_won)}   color="#5b8dee" />
         </div>
@@ -911,14 +911,14 @@ function StatChip({ label, value, color }: { label: string; value: string; color
   return (
     <div style={{ textAlign: 'center' }}>
       <div style={{ fontSize: 15, fontWeight: 'bold', color }}>{value}</div>
-      <div style={{ fontSize: 10, color: '#6e7280', marginTop: 3, textTransform: 'uppercase', fontFamily: 'var(--tc-label)', letterSpacing: 0.8 }}>{label}</div>
+      <div style={{ fontSize: 10, color: '#8a8a8a', marginTop: 3, textTransform: 'uppercase', fontFamily: 'var(--tc-label)', letterSpacing: 0.8 }}>{label}</div>
     </div>
   )
 }
 
 function NotFound({ nodeCode }: { nodeCode: string }) {
   return (
-    <div style={{ minHeight: '100vh', background: C.bg, color: C.text, fontFamily: 'var(--tc-sans)' }}>
+    <div style={{ minHeight: '70vh', background: C.bg, color: C.text, fontFamily: 'var(--tc-sans)' }}>
       <header style={s.header}>
         <a href="/" style={s.back}>← Network</a>
         <span style={s.logo}>TurboUSD Node {nodeCode}</span>
@@ -935,7 +935,7 @@ function NotFound({ nodeCode }: { nodeCode: string }) {
           border: '1px solid #3a3a3a', borderRadius: 8, fontWeight: 'bold',
           fontSize: 14, textDecoration: 'none', cursor: 'pointer',
         }}>
-          ← Back to setup
+          Back to setup
         </a>
       </div>
     </div>
@@ -944,7 +944,7 @@ function NotFound({ nodeCode }: { nodeCode: string }) {
 
 function AccessDenied({ nodeCode }: { nodeCode: string }) {
   return (
-    <div style={{ minHeight: '100vh', background: C.bg, color: C.text, fontFamily: 'var(--tc-sans)' }}>
+    <div style={{ minHeight: '70vh', background: C.bg, color: C.text, fontFamily: 'var(--tc-sans)' }}>
       <header style={s.header}>
         <a href="/" style={s.back}>← Network</a>
         <span style={s.logo}>TurboUSD Node {nodeCode}</span>
@@ -963,14 +963,14 @@ function AccessDenied({ nodeCode }: { nodeCode: string }) {
             border: '1px solid #3a3a3a', borderRadius: 8, fontWeight: 'bold',
             fontSize: 14, textDecoration: 'none', cursor: 'pointer',
           }}>
-            View public profile →
+            View public profile
           </a>
           <a href="/my-node" style={{
             padding: '11px 24px', background: 'transparent', color: C.text,
             border: '1px solid #3a3a3a', borderRadius: 8, fontWeight: 'bold',
             fontSize: 14, textDecoration: 'none', cursor: 'pointer',
           }}>
-            Enter a node code →
+            Enter a node code
           </a>
         </div>
       </div>
@@ -1781,10 +1781,7 @@ function ProjectsEditor({ nodeCode }: { nodeCode: string }) {
                 {r.symbol && <span style={{ fontSize: 11, color: C.muted, marginLeft: 6 }}>{r.symbol}</span>}
                 {r.meta && <span style={{ fontSize: 11, color: C.muted, marginLeft: 6 }}>· {r.meta}</span>}
               </div>
-              <button type="button" onClick={() => add(r)} disabled={busyKey === r.key} style={{
-                padding: '5px 12px', background: C.green, color: C.onGreen, border: 'none',
-                borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: 'pointer', flexShrink: 0,
-              }}>{busyKey === r.key ? '…' : '+ Add'}</button>
+              <button type="button" onClick={() => add(r)} disabled={busyKey === r.key} className="tc-btn tc-btn--primary" style={{ padding: '7px 14px', fontSize: 12.5, flexShrink: 0 }}>{busyKey === r.key ? '…' : 'Add'}</button>
             </div>
           ))}
         </div>
@@ -1792,7 +1789,7 @@ function ProjectsEditor({ nodeCode }: { nodeCode: string }) {
 
       {error && <p style={{ ...s.hint, color: C.red, opacity: 1 }}>{error}</p>}
       <p style={s.hint}>
-        Communities you&apos;re part of — tokens or NFT collections. The ★ favorite is shown
+        Communities you&apos;re part of: tokens or NFT collections. The ★ favorite is shown
         next to your name on mined blocks and counts toward the community leaderboard.
       </p>
     </div>
@@ -1991,7 +1988,7 @@ function NftPinlistEditor({ items, onChange }: { items: PinItem[]; onChange: (it
 
 function Centered({ children }: { children: React.ReactNode }) {
   return (
-    <div style={{ minHeight: '100vh', background: C.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'var(--tc-sans)' }}>
+    <div style={{ minHeight: '70vh', background: C.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'var(--tc-sans)' }}>
       <p style={{ color: C.muted, padding: 24, textAlign: 'center' }}>{children}</p>
     </div>
   )
@@ -1999,16 +1996,14 @@ function Centered({ children }: { children: React.ReactNode }) {
 
 // ── Styles ────────────────────────────────────────────────────────────────────
 const s: Record<string, React.CSSProperties> = {
-  root:    { minHeight: '100vh', background: C.bg, color: C.text, fontFamily: 'var(--tc-sans)' },
+  root:    { minHeight: '70vh', background: C.bg, color: C.text, fontFamily: 'var(--tc-sans)' },
   content: { maxWidth: 560, margin: '0 auto', padding: '28px 20px 80px' },
 
   header: {
-    display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-    padding: '0 20px', height: 56, borderBottom: `1px solid ${C.border}`,
-    position: 'sticky', top: 0, background: 'rgba(0,0,0,0.92)',
-    backdropFilter: 'blur(12px)', zIndex: 10,
+    display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
+    width: '100%', maxWidth: 1080, margin: '0 auto', padding: '20px 16px 0', boxSizing: 'border-box',
   },
-  back:      { color: C.muted, textDecoration: 'none', fontSize: 14, flex: '1 0 0' },
+  back:      { color: '#c5c5c5', textDecoration: 'none', fontSize: 14, whiteSpace: 'nowrap', flex: '1 0 0' },
   logoWrap:  { display: 'flex', alignItems: 'center', gap: 10 },
   logo:      { fontSize: 16, fontWeight: 'bold', color: C.text, display: 'flex', gap: 6, alignItems: 'center', flex: '0 0 auto', justifyContent: 'center' },
   badge:     { background: C.green, color: C.onGreen, fontSize: 10, fontWeight: 'bold', padding: '2px 6px', borderRadius: 4 },
@@ -2033,16 +2028,6 @@ const s: Record<string, React.CSSProperties> = {
   atSign:       { position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: C.muted, fontSize: 14, pointerEvents: 'none' },
   checkboxLabel: { display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, color: C.muted, cursor: 'pointer' },
 
-  primaryBtn: {
-    width: '100%', padding: '13px 0', background: C.green, color: C.onGreen,
-    border: 'none', borderRadius: 10, fontWeight: 'bold', fontSize: 15, cursor: 'pointer',
-    letterSpacing: 0.3, marginTop: 4,
-  },
-  outlineBtn: {
-    width: '100%', padding: '12px 0', background: 'transparent', color: C.green,
-    border: `1px solid ${C.green}`, borderRadius: 10, fontWeight: 'bold', fontSize: 14,
-    cursor: 'pointer', marginTop: 4,
-  },
   msg:      { fontSize: 12, marginTop: 10 },
   bodyText: { color: C.muted, fontSize: 15, lineHeight: 1.7, marginTop: 0 },
 }

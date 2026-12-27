@@ -16,11 +16,11 @@ const C = {
   blue:    '#5b8dee',
   yellow:  '#ffcf72',
   bg:      '#000000',
-  card:    '#0c0c0c',
-  surface: '#141414',
-  border:  '#1c1c1c',
-  text:    '#e8e8e8',
-  muted:   '#6e7280',
+  card:    '#111413',
+  surface: '#191d1b',
+  border:  'rgba(255,255,255,0.14)',
+  text:    '#f5f5f5',
+  muted:   '#8a8a8a',
 }
 
 interface CommunityRow {
@@ -129,7 +129,7 @@ export default function CommunityPage({ params }: { params: { key: string } }) {
         ) : !community && members.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '60px 20px' }}>
             <p style={s.dim}>No nodes have added this community yet.</p>
-            <a href="/" className="tc-btn tc-btn--ghost" style={{ marginTop: 16 }}>← Back to network</a>
+            <a href="/" className="tc-btn tc-btn--ghost" style={{ marginTop: 16 }}>Back to the network</a>
           </div>
         ) : (
           <>
@@ -254,19 +254,18 @@ function MobileList({ rows }: { rows: MemberRow[] }) {
 // ── Styles ─────────────────────────────────────────────────────────────────────
 
 const s: Record<string, React.CSSProperties> = {
-  root:    { minHeight: '100vh', background: C.bg, color: C.text, fontFamily: 'var(--tc-sans)' },
-  header:  {
-    display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-    padding: '0 20px', height: 56, borderBottom: `1px solid ${C.border}`,
-    position: 'sticky', top: 0, background: 'rgba(0,0,0,0.92)', backdropFilter: 'blur(12px)', zIndex: 10,
+  root:    { minHeight: '70vh', background: C.bg, color: C.text, fontFamily: 'var(--tc-sans)' },
+  header: {
+    display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
+    width: '100%', maxWidth: 1080, margin: '0 auto', padding: '20px 16px 0', boxSizing: 'border-box',
   },
-  back:    { color: C.muted, textDecoration: 'none', fontSize: 14 },
+  back:    { color: '#c5c5c5', textDecoration: 'none', fontSize: 14, whiteSpace: 'nowrap' },
   logo:    { fontSize: 16, fontWeight: 'bold', color: C.text },
   content: { maxWidth: 800, margin: '0 auto', padding: '24px 16px 80px' },
 
   hero:    { display: 'flex', alignItems: 'center', gap: 14, marginBottom: 16 },
   heroImg: { width: 52, height: 52, borderRadius: 12, objectFit: 'cover', background: '#111', border: `1px solid ${C.border}`, flexShrink: 0 },
-  h1:      { fontSize: 22, margin: 0, display: 'flex', alignItems: 'baseline', flexWrap: 'wrap' },
+  h1:      { fontSize: 30, fontWeight: 600, letterSpacing: '-0.03em', lineHeight: 1.06, margin: 0, display: 'flex', alignItems: 'baseline', flexWrap: 'wrap' },
 
   statsBar: { display: 'flex', gap: 8, flexWrap: 'wrap', margin: '4px 0 26px' },
   statPill: {

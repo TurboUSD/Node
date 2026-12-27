@@ -22,11 +22,11 @@ const C = {
   blue:    '#5b8dee',
   yellow:  '#ffcf72',
   bg:      '#000000',
-  card:    '#0c0c0c',
-  surface: '#141414',
-  border:  '#1c1c1c',
-  text:    '#e8e8e8',
-  muted:   '#6e7280',
+  card:    '#111413',
+  surface: '#191d1b',
+  border:  'rgba(255,255,255,0.14)',
+  text:    '#f5f5f5',
+  muted:   '#8a8a8a',
 }
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -452,7 +452,7 @@ function SearchRow({ nodeCode, onAdded }: { nodeCode: string; onAdded: () => voi
           onKeyDown={e => e.key === 'Enter' && search()}
           placeholder="Search token (name, symbol, or address)…"
         />
-        <button style={s.searchBtn} onClick={search} disabled={loading}>
+        <button className="tc-btn tc-btn--primary" style={{ flexShrink: 0, padding: '0.7rem 1.1rem', fontSize: 14 }} onClick={search} disabled={loading}>
           {loading ? '…' : 'Search'}
         </button>
       </div>
@@ -468,7 +468,7 @@ function SearchRow({ nodeCode, onAdded }: { nodeCode: string; onAdded: () => voi
                 <span style={{ fontSize: 11, color: C.muted, marginLeft: 6 }}>Liq {fmtCap(r.liquidityUsd)}</span>
               </div>
               <button
-                style={s.addBtn}
+                className="tc-btn tc-btn--primary" style={{ padding: '7px 14px', fontSize: 12.5, flexShrink: 0 }}
                 onClick={() => add(r)}
                 disabled={adding === r.pairAddress}
               >{adding === r.pairAddress ? '…' : '+ Add'}</button>
@@ -790,11 +790,6 @@ const s: Record<string, React.CSSProperties> = {
     flex: 1, padding: '9px 12px', background: C.surface, color: C.text,
     border: `1px solid ${C.border}`, borderRadius: 8, fontSize: 13,
   },
-  searchBtn: {
-    padding: '9px 18px', background: C.surface, color: C.text,
-    border: `1px solid ${C.border}`, borderRadius: 8, fontSize: 13,
-    fontWeight: 600, cursor: 'pointer', flexShrink: 0,
-  },
   searchDropdown: {
     background: C.card, border: `1px solid ${C.border}`, borderRadius: 8,
     marginTop: 4, overflow: 'hidden',
@@ -802,9 +797,5 @@ const s: Record<string, React.CSSProperties> = {
   searchResult: {
     display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px',
     borderBottom: `1px solid ${C.border}`,
-  },
-  addBtn: {
-    padding: '5px 12px', background: 'transparent', border: `1px solid ${C.border}`,
-    borderRadius: 6, color: C.green, fontSize: 12, fontWeight: 700, cursor: 'pointer', flexShrink: 0,
   },
 }

@@ -9,8 +9,8 @@ import { useState } from 'react'
 const BORDER = '#262626'
 const YELLOW = '#ffcf72'
 const BLUE   = '#5b8dee'
-const MUTED  = '#6e7280'
-const TEXT   = '#e8e8ea'
+const MUTED  = '#8a8a8a'
+const TEXT   = '#f5f5f5'
 
 const VERIFY_HELP =
   'To get verified:\n' +
@@ -74,7 +74,7 @@ export function InfoModal({ title, body, onClose }: { title: string; body: strin
       <div
         onClick={e => e.stopPropagation()}
         style={{
-          background: '#101012', border: `1px solid ${BORDER}`, borderRadius: 14,
+          background: '#111413', border: `1px solid ${BORDER}`, borderRadius: 14,
           padding: '22px 24px', maxWidth: 420, width: '100%', color: TEXT,
           boxShadow: '0 18px 60px rgba(0,0,0,.6)', position: 'relative',
         }}
@@ -84,7 +84,7 @@ export function InfoModal({ title, body, onClose }: { title: string; body: strin
           color: MUTED, fontSize: 16, cursor: 'pointer', lineHeight: 1,
         }}>✕</button>
         <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 10 }}>{title}</div>
-        <div style={{ fontSize: 13, color: '#c4c4cc', lineHeight: 1.55, whiteSpace: 'pre-line' }}>{body}</div>
+        <div style={{ fontSize: 13, color: '#c5c5c5', lineHeight: 1.55, whiteSpace: 'pre-line' }}>{body}</div>
       </div>
     </div>
   )

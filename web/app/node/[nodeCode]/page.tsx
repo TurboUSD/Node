@@ -9,21 +9,22 @@
 
 import { useEffect, useState } from 'react'
 import { useParams } from 'next/navigation'
+import NetworkState from '@/components/NetworkState'
 import { supabase } from '@/lib/supabase'
 import { VerifiedBadge, UnverifiedBadge, GenesisBadge, LocationNote } from '@/components/NodeBadges'
 
 const C = {
   bg:     '#000000',   // match the global body (#000) — the 560px centered column
                        // used to be #0a0a0a, so it showed as a lighter strip
-  card:   '#141416',   // was #111
-  border: '#2a2a2e',
-  text:   '#e8e8ea',
-  muted:  '#9096a1',   // was #6e7280 — secondary text was too dark
+  card:   '#111413',
+  border: 'rgba(255,255,255,0.14)',
+  text:   '#f5f5f5',
+  muted:  '#8a8a8a',
   green:  '#43e397',
   yellow: '#ffcf72',
   blue:   '#5b8dee',
-  surface:'#1b1b1e',   // stat-card fill, matches the overlay card
-  statVal:'#d2d2d8',   // unified stat value colour, matches the overlay card
+  surface:'#191d1b',
+  statVal:'#f5f5f5',
 }
 
 interface NodeProfile {
@@ -90,6 +91,7 @@ export default function PublicNodePage() {
   const [prevCode, setPrevCode] = useState<string | null>(null)   // neighbours in registration order
   const [nextCode, setNextCode] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
+  const [failed, setFailed] = useState(false)   // the backend did not answer
 
   useEffect(() => {
     if (!nodeCode) return
@@ -98,7 +100,8 @@ export default function PublicNodePage() {
       .select('node_code, display_name, bio, twitter_handle, country, city, is_verified, is_genesis, created_at')
       .eq('node_code', nodeCode)
       .maybeSingle()
-      .then(({ data }) => {
+      .then(({ data, error }) => {
+        setFailed(!!error)
         if (data) setNode(data as NodeProfile)
         setLoading(false)
       })
@@ -151,16 +154,19 @@ export default function PublicNodePage() {
     return <main style={s.page}><p style={{ color: C.muted, textAlign: 'center', marginTop: 80 }}>Loading node {nodeCode}…</p></main>
   }
 
+  if (!node && failed) {
+    return <main style={s.page}><div style={{ marginTop: 40 }}><NetworkState state="error" onRetry={() => window.location.reload()} /></div></main>
+  }
+
   if (!node) {
     return (
       <main style={s.page}>
         <div style={{ ...s.card, textAlign: 'center', marginTop: 60 }}>
-          <div style={{ fontSize: 40, marginBottom: 10 }}>🔌</div>
           <h1 style={{ fontSize: 20, margin: '0 0 8px' }}>Node {nodeCode} not found</h1>
           <p style={{ color: C.muted, fontSize: 14, margin: '0 0 20px' }}>
             This node isn’t registered on the TurboUSD network yet. If you just set it up, give it a minute to check in.
           </p>
-          <a href="/" className="tc-btn tc-btn--ghost">← Back to the network</a>
+          <a href="/" className="tc-btn tc-btn--ghost">Back to the network</a>
         </div>
       </main>
     )
@@ -215,7 +221,7 @@ export default function PublicNodePage() {
           {stats?.is_online ? 'Online now' : stats?.last_seen_at ? `Last seen ${timeSince(stats.last_seen_at)}` : 'Offline'}
         </div>
 
-        {node.bio && <p style={{ color: C.text, fontSize: 15, lineHeight: 1.7, margin: '0 0 20px' }}>{node.bio}</p>}
+        {node.bio && <p translate="no" style={{ color: C.text, fontSize: 15, lineHeight: 1.7, margin: '0 0 20px' }}>{node.bio}</p>}
 
         {/* Same four cards, order and colours as the overlay card. */}
         <div style={s.statsGrid}>
@@ -264,12 +270,12 @@ export default function PublicNodePage() {
       {/* Navigate between nodes (registration order) + link to the full list. */}
       <div style={s.navRow}>
         {prevCode
-          ? <a href={`/node/${prevCode}`} style={s.navBtn}>← Previous</a>
-          : <span style={s.navBtnDisabled}>← Previous</span>}
+          ? <a href={`/node/${prevCode}`} className="tc-btn tc-btn--ghost" style={{ padding: '0.7rem 1.2rem', fontSize: 14 }}>Previous</a>
+          : <span className="tc-btn tc-btn--ghost" aria-disabled="true" style={{ padding: '0.7rem 1.2rem', fontSize: 14 }}>Previous</span>}
         <a href="/nodes" style={s.navListLink}>☰ Node List</a>
         {nextCode
-          ? <a href={`/node/${nextCode}`} style={s.navBtn}>Next →</a>
-          : <span style={s.navBtnDisabled}>Next →</span>}
+          ? <a href={`/node/${nextCode}`} className="tc-btn tc-btn--ghost" style={{ padding: '0.7rem 1.2rem', fontSize: 14 }}>Next</a>
+          : <span className="tc-btn tc-btn--ghost" aria-disabled="true" style={{ padding: '0.7rem 1.2rem', fontSize: 14 }}>Next</span>}
       </div>
 
       <p style={{ textAlign: 'center', color: C.muted, fontSize: 12, marginTop: 18 }}>
@@ -296,18 +302,17 @@ function Stat({ label, value, color }: { label: string; value: string; color: st
 }
 
 const s: Record<string, React.CSSProperties> = {
-  page:   { maxWidth: 560, margin: '0 auto', padding: 20, minHeight: '100vh', background: C.bg, color: C.text, fontFamily: 'var(--tc-sans)' },
+  page:   { maxWidth: 560, margin: '0 auto', padding: '20px 16px 60px', minHeight: '50vh', background: C.bg, color: C.text, fontFamily: 'var(--tc-sans)' },
   header: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 },
-  back:   { color: C.green, textDecoration: 'none', fontSize: 14 },
+  back:   { color: '#c5c5c5', textDecoration: 'none', fontSize: 14, whiteSpace: 'nowrap' },
   card:   { background: C.card, border: `1px solid ${C.border}`, borderRadius: 14, padding: 22 },
   badge:  { background: C.blue, color: '#fff', borderRadius: '50%', width: 20, height: 20, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700 },
   statsGrid: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 },
   lastBlockBox: { marginTop: 14, padding: '12px 14px', background: C.surface, border: `1px solid ${C.border}`, borderRadius: 10 },
-  linkBtn: { display: 'inline-block', background: '#1c1c1c', border: `1px solid ${C.border}`, borderRadius: 8, padding: '10px 18px', color: C.text, textDecoration: 'none', fontSize: 14 },
 
   // "Part of" communities section (favourite first, ★).
   projCard:  { background: C.card, border: `1px solid ${C.border}`, borderRadius: 14, padding: 22, marginTop: 14 },
-  projTitle: { fontSize: 11, fontWeight: 700, color: C.muted, textTransform: 'uppercase', fontFamily: 'var(--tc-label)', letterSpacing: 1, marginBottom: 14 },
+  projTitle: { fontSize: 15, fontWeight: 600, color: C.text, marginBottom: 12 },
   projList:  { display: 'flex', flexWrap: 'wrap', gap: 8 },
   projTagFav: {
     display: 'inline-flex', alignItems: 'center', gap: 5, padding: '5px 12px',
@@ -322,7 +327,5 @@ const s: Record<string, React.CSSProperties> = {
 
   // Prev / Node List / Next — same neutral dark buttons as the block page.
   navRow:         { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginTop: 18 },
-  navBtn:         { padding: '11px 20px', background: C.surface, border: `1px solid ${C.border}`, borderRadius: 8, color: C.text, textDecoration: 'none', fontSize: 14, fontWeight: 700, display: 'inline-block', cursor: 'pointer' },
-  navBtnDisabled: { padding: '11px 20px', background: C.card, border: `1px solid ${C.border}`, borderRadius: 8, color: C.muted, fontSize: 14, fontWeight: 700, opacity: 0.6, display: 'inline-block' },
   navListLink:    { color: C.muted, textDecoration: 'none', fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap', flexShrink: 0 },
 }
