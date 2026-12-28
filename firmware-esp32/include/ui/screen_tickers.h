@@ -2025,6 +2025,7 @@ private:
                 http.addHeader("Authorization", String("Bearer ") + SUPABASE_ANON_KEY);
                 JsonDocument req;
                 req["node_code"]    = p->node_code;
+                req["setup_token"] = storage.getSetupToken();   // the server asks for the owner's key
                 req["pool_address"] = p->to_add.pair_address;
                 req["chain_id"]     = p->to_add.chain_id;
                 req["base_symbol"]  = p->to_add.base_symbol;
@@ -2047,6 +2048,7 @@ private:
                 http.addHeader("Authorization", String("Bearer ") + SUPABASE_ANON_KEY);
                 JsonDocument req;
                 req["node_code"] = p->node_code;
+                req["setup_token"] = storage.getSetupToken();   // the server asks for the owner's key
                 JsonArray pools = req["pool_addresses"].to<JsonArray>();
                 for (int i = 0; i < p->pools_count; i++) pools.add(p->pools_ordered[i]);
                 String body;
@@ -2063,6 +2065,7 @@ private:
                 http.addHeader("Authorization", String("Bearer ") + SUPABASE_ANON_KEY);
                 JsonDocument req;
                 req["node_code"]    = p->node_code;
+                req["setup_token"] = storage.getSetupToken();   // the server asks for the owner's key
                 req["pool_address"] = p->pool_to_remove;
                 String body;
                 serializeJson(req, body);

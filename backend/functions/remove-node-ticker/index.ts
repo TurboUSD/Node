@@ -44,6 +44,16 @@ Deno.serve(async (req: Request) => {
     return new Response(JSON.stringify({ error: 'Node not found' }), { status: 404, headers: CORS })
   }
 
+  // Only the owner: the key the device shows in its QR. A node that has never sent one has nothing to compare with yet.
+  const { data: key, error: keyErr } = await supabase
+    .from('node_setup_tokens')
+    .select('token')
+    .eq('node_id', node.id)
+    .maybeSingle()
+  if (keyErr || (key?.token && key.token !== body.setup_token)) {
+    return new Response(JSON.stringify({ error: 'Scan the QR code on your device to edit this node.' }), { status: keyErr ? 500 : 403, headers: CORS })
+  }
+
   const { error: delErr } = await supabase
     .from('node_tickers')
     .delete()

@@ -53,7 +53,7 @@ async function handle(req: Request): Promise<Response> {
     return new Response(JSON.stringify({ error: 'Method not allowed' }), { status: 405 })
   }
 
-  let body: { node_code?: string; tweet_url?: string; wallet_address?: string }
+  let body: { node_code?: string; tweet_url?: string; wallet_address?: string; setup_token?: string }
   try {
     body = await req.json()
   } catch {
@@ -75,6 +75,19 @@ async function handle(req: Request): Promise<Response> {
 
   const nodeCode = body.node_code.toUpperCase()
   const wallet   = body.wallet_address.toLowerCase()
+
+  const { data: node } = await supabase.from('nodes').select('id').eq('node_code', nodeCode).maybeSingle()
+  if (!node) return new Response(JSON.stringify({ error: 'Node not found' }), { status: 404 })
+
+  // Only the owner: the key the device shows in its QR. A node that has never sent one has nothing to compare with yet.
+  const { data: key, error: keyErr } = await supabase
+    .from('node_setup_tokens')
+    .select('token')
+    .eq('node_id', node.id)
+    .maybeSingle()
+  if (keyErr || (key?.token && key.token !== body.setup_token)) {
+    return new Response(JSON.stringify({ error: 'Scan the QR code on your device to edit this node.' }), { status: keyErr ? 500 : 403 })
+  }
 
   const { data, error } = await supabase
     .from('nodes')

@@ -207,6 +207,18 @@ create table if not exists node_setup_tokens (
   updated_at timestamptz not null default now()
 );
 
+-- The first key a node sends stays: heartbeat and register-node know a device only by its MAC, which can be guessed,
+-- so a different key coming later is ignored. For a device that was wiped, forget its key and it sends the new one:
+--   delete from node_setup_tokens where node_id = (select id from nodes where node_code = 'XXXX');
+create or replace function keep_node_setup_token() returns trigger language plpgsql set search_path = '' as $$
+begin
+  if new.token is distinct from old.token then return old; end if;
+  return new;
+end $$;
+drop trigger if exists keep_node_setup_token on node_setup_tokens;
+create trigger keep_node_setup_token before update on node_setup_tokens
+  for each row execute function keep_node_setup_token();
+
 -- Raw heartbeat log (optional diagnostics; not read by the UI).
 create table if not exists node_heartbeats (
   id              bigserial primary key,

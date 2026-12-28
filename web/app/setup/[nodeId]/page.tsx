@@ -314,6 +314,7 @@ export default function NodeSetupPage({ params }: { params: { nodeId: string } }
     try {
       await callFunction('submit-verification', {
         node_code:  nodeCode,
+        setup_token: setupTokenRef.current,
         tweet_url:  tweetUrl,
         wallet_address: node?.wallet_address ?? '',
       })
@@ -389,7 +390,7 @@ export default function NodeSetupPage({ params }: { params: { nodeId: string } }
 
           {/* Saves on its own: each add, remove or star goes to its own Edge Function. */}
           <Section title="Communities">
-            <ProjectsEditor nodeCode={nodeCode} />
+            <ProjectsEditor nodeCode={nodeCode} token={setupTokenRef.current} />
           </Section>
 
           <Section title="Alarm" note={node.alarm_enabled ? `${String(node.alarm_hour).padStart(2, '0')}:${String(node.alarm_minute).padStart(2, '0')}` : 'Off'}>
@@ -553,6 +554,7 @@ export default function NodeSetupPage({ params }: { params: { nodeId: string } }
             />
             <TickerBoard
               nodeCode={nodeCode}
+              token={setupTokenRef.current}
               isOwner={true}
               alerts={node.ticker_alerts ?? ''}
               onAlertsChange={csv => setNode({ ...node, ticker_alerts: csv })}
@@ -1278,7 +1280,7 @@ function parseOrdCollection(url: string): string | null {
   return m ? m[1].toLowerCase() : null
 }
 
-function ProjectsEditor({ nodeCode }: { nodeCode: string }) {
+function ProjectsEditor({ nodeCode, token }: { nodeCode: string; token: string }) {
   const [projects, setProjects] = useState<NodeProject[]>([])
   const [query,    setQuery]    = useState('')
   const [results,  setResults]  = useState<ProjectResult[]>([])
@@ -1407,6 +1409,7 @@ function ProjectsEditor({ nodeCode }: { nodeCode: string }) {
     try {
       await callFunction('add-node-project', {
         node_code:   nodeCode,
+        setup_token: token,
         project_key: r.key,
         kind:        r.kind,
         name:        r.name,
@@ -1428,7 +1431,7 @@ function ProjectsEditor({ nodeCode }: { nodeCode: string }) {
     if (p.is_favorite) return
     setBusyKey(p.project_key)
     try {
-      await callFunction('set-favorite-project', { node_code: nodeCode, project_key: p.project_key })
+      await callFunction('set-favorite-project', { node_code: nodeCode, setup_token: token, project_key: p.project_key })
       setTick(t => t + 1)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not set favorite')
@@ -1439,7 +1442,7 @@ function ProjectsEditor({ nodeCode }: { nodeCode: string }) {
   async function remove(p: NodeProject) {
     setBusyKey(p.project_key)
     try {
-      await callFunction('remove-node-project', { node_code: nodeCode, project_key: p.project_key })
+      await callFunction('remove-node-project', { node_code: nodeCode, setup_token: token, project_key: p.project_key })
       setTick(t => t + 1)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not remove project')

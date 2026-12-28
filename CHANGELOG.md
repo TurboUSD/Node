@@ -14,6 +14,11 @@ Communities ("projects"):
 - New "By Communities" leaderboard (blocks mined by each community's members); the leaderboard grid grows to three columns on wide screens and a third toggle tab on mobile.
 - Requires re-running `backend/sql/schema.sql` (new table + updated public_mining_feed + two new views) and deploying the three new functions.
 
+## 0.4.3 — December 2026
+
+Safer:
+- Adding, removing and sorting tickers from the device now sends the node's own key, which the server asks for. Install this update to keep editing them on the screen.
+
 ## 0.4.2 — December 2026
 
 Back online:

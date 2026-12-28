@@ -4,7 +4,7 @@
 // Called from setup page after user picks from search results.
 //
 // Body: { node_code, pool_address, chain_id, base_symbol, base_name, quote_symbol, display_order? }
-// Auth: uses node_code as ownership proof (same pattern as update-node-config)
+// Auth: setup_token, the key in the QR of the device (same as update-node-config)
 //
 // Deploy: supabase functions deploy add-node-ticker
 
@@ -54,6 +54,16 @@ Deno.serve(async (req: Request) => {
 
   if (nodeErr || !node) {
     return new Response(JSON.stringify({ error: 'Node not found' }), { status: 404, headers: CORS })
+  }
+
+  // Only the owner: the key the device shows in its QR. A node that has never sent one has nothing to compare with yet.
+  const { data: key, error: keyErr } = await supabase
+    .from('node_setup_tokens')
+    .select('token')
+    .eq('node_id', node.id)
+    .maybeSingle()
+  if (keyErr || (key?.token && key.token !== body.setup_token)) {
+    return new Response(JSON.stringify({ error: 'Scan the QR code on your device to edit this node.' }), { status: keyErr ? 500 : 403, headers: CORS })
   }
 
   // Upsert ticker (unique on node_id + pool_address)

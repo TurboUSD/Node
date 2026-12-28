@@ -375,7 +375,7 @@ function ExpandedCard({
 }
 
 // ── Search row ────────────────────────────────────────────────────────────────
-function SearchRow({ nodeCode, onAdded }: { nodeCode: string; onAdded: () => void }) {
+function SearchRow({ nodeCode, token, onAdded }: { nodeCode: string; token: string; onAdded: () => void }) {
   const [query,   setQuery]   = useState('')
   const [results, setResults] = useState<SearchResult[]>([])
   const [loading, setLoading] = useState(false)
@@ -427,6 +427,7 @@ function SearchRow({ nodeCode, onAdded }: { nodeCode: string; onAdded: () => voi
     try {
       await callFunction('add-node-ticker', {
         node_code:    nodeCode,
+        setup_token:  token,
         pool_address: r.pairAddress,
         chain_id:     r.chainId,
         base_symbol:  r.baseSymbol,
@@ -509,8 +510,9 @@ function fmtAlertShort(a: AlertCfg): string {
   return `${a.dir === 'g' ? '>' : '<'} $${n}${ALERT_UNITS[unit]}`
 }
 
-export default function TickerBoard({ nodeCode, isOwner, alerts = '', onAlertsChange }: {
+export default function TickerBoard({ nodeCode, token, isOwner, alerts = '', onAlertsChange }: {
   nodeCode: string
+  token: string                               // the owner's key, from the QR of the device
   isOwner: boolean
   alerts?: string                             // "pool:g|l:usd" CSV (node.ticker_alerts)
   onAlertsChange?: (csv: string) => void      // lifts edits to the page's node state
@@ -579,6 +581,7 @@ export default function TickerBoard({ nodeCode, isOwner, alerts = '', onAlertsCh
     setTickers(next)
     callFunction('reorder-node-tickers', {
       node_code:      nodeCode,
+      setup_token:    token,
       pool_addresses: next.map(t => t.pool_address),
     }).catch(() => { /* best-effort; order still applied locally */ })
   }
@@ -587,7 +590,7 @@ export default function TickerBoard({ nodeCode, isOwner, alerts = '', onAlertsCh
     const t = tickers.find(t => t.pool_address === poolAddress)
     if (!t) return
     try {
-      await callFunction('remove-node-ticker', { node_code: nodeCode, pool_address: poolAddress })
+      await callFunction('remove-node-ticker', { node_code: nodeCode, setup_token: token, pool_address: poolAddress })
       if (expanded === poolAddress) setExpanded(null)
       // Removing a ticker cancels its alert (the device prunes too — this keeps
       // the pending page state consistent without waiting for a heartbeat).
@@ -641,7 +644,7 @@ export default function TickerBoard({ nodeCode, isOwner, alerts = '', onAlertsCh
     <div ref={containerRef} style={s.root}>
       {/* Search bar — owner only, when under 10 tickers */}
       {isOwner && tickers.length < 10 && (
-        <SearchRow nodeCode={nodeCode} onAdded={loadTickers} />
+        <SearchRow nodeCode={nodeCode} token={token} onAdded={loadTickers} />
       )}
 
       {/* Ticker list */}
