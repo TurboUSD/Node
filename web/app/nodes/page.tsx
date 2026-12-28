@@ -12,6 +12,7 @@ import NetworkState from '@/components/NetworkState'
 import { supabase } from '@/lib/supabase'
 import { VerifiedBadge, UnverifiedBadge, GenesisBadge } from '@/components/NodeBadges'
 import NodeOverlay from '@/components/NodeOverlay'
+import { NodePfp, StatusDot, Pager, nameSize, fmtTusd } from '@/components/NodeBits'
 
 const C = {
   green:   '#43e397',
@@ -37,6 +38,7 @@ interface NodeRow {
   uptime_seconds:       number | null
   created_at:           string
   country:              string | null
+  twitter_handle:       string | null
 }
 
 type SortKey = 'since' | 'rewards' | 'blocks' | 'uptime'
@@ -50,6 +52,24 @@ const SORTS: { key: SortKey; label: string }[] = [
 // Direction applied when a sort is FIRST selected; clicking the active sort again flips it.
 const DEFAULT_DIR: Record<SortKey, SortDir> = { since: 'asc', rewards: 'desc', blocks: 'desc', uptime: 'desc' }
 const PAGE_SIZES = [25, 50, 100]
+// 16px in the field on a phone: under that, an iPhone zooms the page in when it is touched.
+const TOOLS_CSS = `
+.nd-tools{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.nd-find{position:relative;flex:0 1 300px;min-width:0}
+.nd-find span{position:absolute;inset-block:0;inset-inline-start:12px;display:flex;align-items:center;color:${C.muted};pointer-events:none}
+.nd-find input{display:block;width:100%;height:36px;box-sizing:border-box;padding-block:0;padding-inline:36px 12px;background:${C.surface};border:1px solid ${C.border};border-radius:8px;color:${C.text};font:inherit;font-size:13.5px;outline:none;transition:border-color .15s}
+.nd-find input:focus{border-color:rgba(0,202,106,.6)}
+.nd-sort{display:flex;flex:none;align-items:center;gap:6px}
+.nd-sort small{font-size:12px;color:${C.muted};white-space:nowrap}
+.nd-sort button{height:36px;white-space:nowrap}
+@media (max-width:719px){
+.nd-tools{flex-direction:column;align-items:stretch;gap:8px}
+.nd-find{flex:none}
+.nd-find input{height:42px;font-size:16px}
+.nd-find input::placeholder{font-size:14px}
+.nd-sort small{display:none}
+.nd-sort button{flex:1 1 0;min-width:0;padding-inline:2px!important}
+}`
 
 function uptimeOf(n: NodeRow): number {
   return n.total_uptime_seconds ?? n.uptime_seconds ?? 0
@@ -107,7 +127,7 @@ export default function NodesPage() {
     setLoading(true)
     supabase
       .from('public_node_directory')
-      .select('node_code,display_name,is_verified,is_genesis,is_online,total_tusd_earned,blocks_won,total_uptime_seconds,uptime_seconds,created_at,country')
+      .select('node_code,display_name,is_verified,is_genesis,is_online,total_tusd_earned,blocks_won,total_uptime_seconds,uptime_seconds,created_at,country,twitter_handle')
       .limit(1000)
       .then(({ data, error }) => {
         setFailed(!!error)
@@ -140,7 +160,7 @@ export default function NodesPage() {
   return (
     <div style={s.root}>
       {/* Soft "alive" pulse for online dots (matches the device footer dot). */}
-      <style>{`@keyframes tgNodePulse{0%,100%{opacity:1}50%{opacity:.5}}`}</style>
+      <style>{`@keyframes tgNodePulse{0%,100%{opacity:1}50%{opacity:.5}}${TOOLS_CSS}`}</style>
 
       <header style={s.header}>
         <a href="/" style={s.back}>← Network</a>
@@ -152,9 +172,21 @@ export default function NodesPage() {
             <h1 style={s.h1}>All nodes</h1>
             <span style={s.count}>{rows.length.toLocaleString()} total · {onlineCt} online</span>
           </div>
-          {/* Sort selector (right; wraps below on narrow screens). */}
-          <div style={s.sizeRow}>
-            <span style={{ fontSize: 12, color: C.muted }}>Sort by</span>
+        </div>
+
+        {/* Search and order on one line; on a phone, the field and under it the four orders, all the same width. */}
+        <div className="nd-tools">
+          <div className="nd-find">
+            <span aria-hidden>
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                <circle cx="11" cy="11" r="6.5" />
+                <path d="m16 16 4.5 4.5" />
+              </svg>
+            </span>
+            <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search by name or id…" aria-label="Search by name or id…" />
+          </div>
+          <div className="nd-sort">
+            <small>Sort by</small>
             {SORTS.map(o => (
               <button key={o.key} onClick={() => onSort(o.key)}
                 style={o.key === sort ? { ...s.sizeBtn, ...s.sizeBtnActive } : s.sizeBtn}>
@@ -163,14 +195,6 @@ export default function NodesPage() {
             ))}
           </div>
         </div>
-
-        {/* Simple search — filters by node name or id; wraps fine on mobile. */}
-        <input
-          value={query}
-          onChange={e => setQuery(e.target.value)}
-          placeholder="Search by name or id…"
-          style={s.search}
-        />
 
         {loading && rows.length === 0
           ? <p style={s.dim}>Loading…</p>
@@ -181,39 +205,23 @@ export default function NodesPage() {
               : wide ? <DesktopTable rows={paged} onOpen={setOverlayCode} /> : <MobileList rows={paged} onOpen={setOverlayCode} />
         }
 
-        {sorted.length > 0 && (
-          <div style={s.navRow}>
-            {hasPrev
-              ? <button onClick={() => setPage(p => Math.max(0, p - 1))} className="tc-btn tc-btn--ghost" style={{ padding: '0.7rem 1.2rem', fontSize: 14 }}>Previous</button>
-              : <span className="tc-btn tc-btn--ghost" aria-disabled="true" style={{ padding: '0.7rem 1.2rem', fontSize: 14 }}>Previous</span>}
-            <div style={s.pageMid}>
-              <span style={s.pageInfo}>Page {pageClamped + 1} / {totalPages}</span>
-              <span style={{ color: C.muted, fontSize: 12 }}>·</span>
+        {rows.length > PAGE_SIZES[0] && sorted.length > 0 && (
+          <div className="nd-nav">
+            <div className="nd-per">
+              <small style={{ fontSize: 12, color: C.muted }}>Per page</small>
               {PAGE_SIZES.map(nn => (
                 <button key={nn} onClick={() => setPageSize(nn)}
                   style={nn === pageSize ? { ...s.sizeBtn, ...s.sizeBtnActive } : s.sizeBtn}>{nn}</button>
               ))}
             </div>
-            {hasNext
-              ? <button onClick={() => setPage(p => p + 1)} className="tc-btn tc-btn--ghost" style={{ padding: '0.7rem 1.2rem', fontSize: 14 }}>Next</button>
-              : <span className="tc-btn tc-btn--ghost" aria-disabled="true" style={{ padding: '0.7rem 1.2rem', fontSize: 14 }}>Next</span>}
+            <Pager at={pageClamped + 1} total={totalPages}
+              prev={hasPrev ? () => setPage(pageClamped - 1) : null} next={hasNext ? () => setPage(pageClamped + 1) : null} />
           </div>
         )}
       </div>
 
       {overlayCode && <NodeOverlay nodeCode={overlayCode} onClose={() => setOverlayCode(null)} />}
     </div>
-  )
-}
-
-function StatusDot({ online }: { online: boolean }) {
-  return (
-    <span style={{
-      width: 9, height: 9, borderRadius: '50%', flexShrink: 0, display: 'inline-block',
-      background: online ? C.green : '#3a3a3a',
-      boxShadow: online ? `0 0 7px ${C.green}88` : 'none',
-      animation: online ? 'tgNodePulse 2.4s ease-in-out infinite' : undefined,
-    }} />
   )
 }
 
@@ -240,11 +248,12 @@ function DesktopTable({ rows, onOpen }: { rows: NodeRow[]; onOpen: (code: string
         <div key={n.node_code} onClick={() => onOpen(n.node_code)} role="button" tabIndex={0}
           onKeyDown={e => e.key === 'Enter' && onOpen(n.node_code)} style={{ ...s.tr, cursor: 'pointer' }}>
           <div style={{ ...s.td, ...s.cNode, display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+            <NodePfp handle={n.twitter_handle} name={nameOf(n)} size={26} />
             <StatusDot online={n.is_online} />
-            <span translate="no" style={{ ...s.ellip, fontWeight: 600 }}>{nameOf(n)}</span>
+            <span translate="no" style={{ ...s.ellip, fontWeight: 600, fontSize: nameSize(nameOf(n), 13, 30, 0.85) }}>{nameOf(n)}</span>
             <Badges n={n} />
           </div>
-          <div style={{ ...s.td, ...s.cNum, color: C.green, fontWeight: 700 }}>₸{n.total_tusd_earned.toFixed(2)}</div>
+          <div style={{ ...s.td, ...s.cNum, color: C.green, fontWeight: 700 }}>{`₸${n.total_tusd_earned.toLocaleString('en-US', { maximumFractionDigits: 2 })}`}</div>
           <div style={{ ...s.td, ...s.cNum, color: C.statVal }}>{n.blocks_won}</div>
           <div style={{ ...s.td, ...s.cNum, color: C.statVal }}>{fmtUptime(uptimeOf(n))}</div>
           <div style={{ ...s.td, ...s.cSince, color: C.muted }}>{joinDate(n.created_at)}</div>
@@ -260,16 +269,19 @@ function MobileList({ rows, onOpen }: { rows: NodeRow[]; onOpen: (code: string) 
       {rows.map(n => (
         <div key={n.node_code} onClick={() => onOpen(n.node_code)} role="button" tabIndex={0}
           onKeyDown={e => e.key === 'Enter' && onOpen(n.node_code)} style={{ ...s.mCard, cursor: 'pointer' }}>
+          <NodePfp handle={n.twitter_handle} name={nameOf(n)} size={44} />
+          <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
             <StatusDot online={n.is_online} />
-            <span translate="no" style={{ ...s.ellip, color: C.text, fontWeight: 700, fontSize: 15 }}>{nameOf(n)}</span>
+            <span translate="no" style={{ ...s.ellip, color: C.text, fontWeight: 700, fontSize: nameSize(nameOf(n), 15, 22) }}>{nameOf(n)}</span>
             <Badges n={n} />
           </div>
           <div style={s.mMeta}>
-            <span style={{ color: C.green, fontWeight: 700 }}>₸{n.total_tusd_earned.toFixed(2)}</span>
+            <span style={{ color: C.green, fontWeight: 700 }}>{fmtTusd(n.total_tusd_earned)}</span>
             <span>· {n.blocks_won} blocks</span>
-            <span>· {fmtUptime(uptimeOf(n))} up</span>
-            <span>· since {joinDate(n.created_at)}</span>
+            <span>· {fmtUptime(uptimeOf(n))}</span>
+            <span>· {new Date(n.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: '2-digit' })}</span>
+          </div>
           </div>
         </div>
       ))}
@@ -281,7 +293,7 @@ const s: Record<string, React.CSSProperties> = {
   root:    { minHeight: '70vh', color: C.text, fontFamily: 'var(--tc-sans)' },
   header: {
     display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
-    width: '100%', maxWidth: 992, margin: '0 auto', padding: '20px 16px 0', boxSizing: 'border-box',
+    width: '100%', maxWidth: 932, margin: '0 auto', padding: '20px 16px 0', boxSizing: 'border-box',
   },
   back:    { color: '#c5c5c5', textDecoration: 'none', fontSize: 14, whiteSpace: 'nowrap' },
   logo:    { fontSize: 16, fontWeight: 'bold', color: C.text },
@@ -298,11 +310,6 @@ const s: Record<string, React.CSSProperties> = {
   sizeBtn:       { padding: '7px 12px', background: 'transparent', border: `1px solid ${C.border}`, borderRadius: 8, color: C.muted, fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', outline: 'none' },
   sizeBtnActive: { background: 'rgba(0,202,106,0.12)', color: C.green, borderColor: 'rgba(0,202,106,0.5)' },
 
-  search: { width: '100%', boxSizing: 'border-box', padding: '9px 14px', marginBottom: 14, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 10, color: C.text, fontSize: 14, fontFamily: 'inherit', outline: 'none' },
-
-  navRow:         { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 18 },
-  pageMid:        { display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', justifyContent: 'center' },
-  pageInfo:       { fontSize: 13, color: C.muted },
 
   tableWrap: { background: C.card, border: `1px solid ${C.border}`, borderRadius: 12, overflow: 'hidden', marginBottom: 4 },
   tr:        { display: 'flex', alignItems: 'center', gap: 8, padding: '11px 12px', borderBottom: `1px solid ${C.border}`, textDecoration: 'none', color: C.text, fontSize: 13 },
@@ -313,6 +320,6 @@ const s: Record<string, React.CSSProperties> = {
   cNum:      { flex: '0 0 84px', textAlign: 'right' },
   cSince:    { flex: '0 0 96px', textAlign: 'right' },
 
-  mCard: { display: 'block', background: C.card, border: `1px solid ${C.border}`, borderRadius: 10, padding: '11px 14px', marginBottom: 8, textDecoration: 'none', color: C.text },
-  mMeta: { display: 'flex', flexWrap: 'wrap', gap: 6, fontSize: 12, color: C.muted, marginTop: 6 },
+  mCard: { display: 'flex', alignItems: 'center', gap: 11, background: C.card, border: `1px solid ${C.border}`, borderRadius: 10, padding: 11, marginBottom: 8, textDecoration: 'none', color: C.text },
+  mMeta: { display: 'flex', gap: 5, fontSize: 12, color: C.muted, marginTop: 4, whiteSpace: 'nowrap', overflow: 'hidden' },
 }

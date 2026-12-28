@@ -8,6 +8,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { VerifiedBadge, UnverifiedBadge, GenesisBadge, LocationNote } from './NodeBadges'
+import { NodePfp, StatusDot, headSize, nameSize } from './NodeBits'
 
 const C = {
   green: '#43e397', blue: '#5b8dee', yellow: '#ffcf72',
@@ -102,44 +103,41 @@ export default function NodeOverlay({ nodeCode, onClose }: { nodeCode: string; o
           <p style={{ color: C.muted, fontSize: 14, padding: '10px 0' }}>Node {nodeCode} isn&apos;t on the network yet.</p>
         ) : (
           <>
-            {/* Line 1: online dot (soft pulse) + name + verified/unverified + genesis */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6, flexWrap: 'wrap' }}>
-              <span style={{
-                width: 10, height: 10, borderRadius: '50%', flexShrink: 0,
-                background: node.is_online ? C.green : '#333',
-                boxShadow: node.is_online ? `0 0 8px ${C.green}88` : 'none',
-                animation: node.is_online ? 'tgNodePulse 2.4s ease-in-out infinite' : undefined,
-              }} />
-              <span style={{ fontSize: 22, fontWeight: 'bold' }}>{name}</span>
-              {node.is_verified ? <VerifiedBadge size={18} /> : <UnverifiedBadge size={14} />}
-              {node.is_genesis && <GenesisBadge size={16} />}
-            </div>
-
-            {/* Line 2: id · country + info · X handle (inline text, " · " separators). */}
-            {(() => {
-              const parts: React.ReactNode[] = []
-              if (node.display_name) parts.push(<span key="id">#{node.node_code}</span>)
-              if (location) parts.push(<span key="loc">{location}<LocationNote /></span>)
-              if (node.twitter_handle) parts.push(
-                <a key="tw" href={`https://x.com/${node.twitter_handle.replace(/^@/, '')}`} target="_blank" rel="noreferrer"
-                  style={{ color: C.green, textDecoration: 'none' }}>@{node.twitter_handle.replace(/^@/, '')}</a>,
-              )
-              return parts.length > 0 ? (
-                <div style={{ color: C.muted, fontSize: 13 }}>
-                  {parts.map((p, i) => <span key={i}>{i > 0 && ' · '}{p}</span>)}
+            {/* The owner's picture, as tall as the lines beside it: status, name and badges, then id · country · X. */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: node.bio ? 14 : 18 }}>
+              <NodePfp handle={node.twitter_handle} name={name} size={70} />
+              <div style={{ flex: 1, minWidth: 0, paddingInlineEnd: 28 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+                  <StatusDot online={!!node.is_online} size={9} />
+                  <span translate="no" style={{ margin: 0, fontWeight: 'bold', lineHeight: 1.25, fontSize: headSize(name, 21, 260), minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</span>
+                  {node.is_verified ? <VerifiedBadge size={17} /> : <UnverifiedBadge size={14} />}
+                  {node.is_genesis && <GenesisBadge size={16} />}
                 </div>
-              ) : null
-            })()}
-
-            {/* Line 3: live status — Online now if online, else last seen. */}
-            <div style={{ color: C.muted, fontSize: 13, marginTop: 3, marginBottom: node.bio ? 14 : 18 }}>
-              {node.is_online ? 'Online now' : node.last_seen_at ? `Last seen ${timeSince(node.last_seen_at)}` : 'Offline'}
+                {(() => {
+                  const parts: React.ReactNode[] = []
+                  if (node.display_name) parts.push(<span key="id">#{node.node_code}</span>)
+                  if (location) parts.push(<span key="loc">{location}<LocationNote /></span>)
+                  if (node.twitter_handle) parts.push(
+                    <a key="tw" href={`https://x.com/${node.twitter_handle.replace(/^@/, '')}`} target="_blank" rel="noreferrer"
+                      style={{ color: C.green, textDecoration: 'none' }}>@{node.twitter_handle.replace(/^@/, '')}</a>,
+                  )
+                  return parts.length > 0 ? (
+                    <div style={{ color: C.muted, fontSize: 13 }}>
+                      {parts.map((p, i) => <span key={i}>{i > 0 && ' · '}{p}</span>)}
+                    </div>
+                  ) : null
+                })()}
+                {/* Line 3: online now, or since when it is not. Two blocks, so each is translated whole. */}
+                <div style={{ display: 'flex', gap: 4, color: C.muted, fontSize: 13, marginTop: 3 }}>
+                  {node.is_online ? <div>Online now</div> : node.last_seen_at ? <><div>Last seen</div><div>{timeSince(node.last_seen_at)}</div></> : <div>Offline</div>}
+                </div>
+              </div>
             </div>
 
             {node.bio && <p translate="no" style={{ color: C.text, fontSize: 15, lineHeight: 1.7, margin: '0 0 20px' }}>{node.bio}</p>}
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-              <Stat label="Earned" value={`₸${node.total_tusd_earned.toFixed(2)}`} color={C.statVal} />
+              <Stat label="Earned" value={`₸${node.total_tusd_earned.toLocaleString('en-US', { maximumFractionDigits: 2 })}`} color={C.statVal} />
               <Stat label="Blocks" value={String(node.blocks_won)} color={C.statVal} />
               <Stat label="Uptime" value={fmtUptime(totalUptime)} color={C.statVal} />
               <Stat label="Since" value={joinDate(node.created_at)} color={C.statVal} />

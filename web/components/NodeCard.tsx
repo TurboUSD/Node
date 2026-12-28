@@ -5,6 +5,7 @@
 
 import type { ReactNode } from 'react'
 import { VerifiedBadge, GenesisBadge } from '@/components/NodeBadges'
+import { NodePfp, StatusDot, fmtTusd, headSize } from '@/components/NodeBits'
 
 const C = { card: '#111413', surface: '#191d1b', border: 'rgba(255,255,255,0.14)', text: '#f5f5f5', soft: '#c5c5c5', muted: '#8a8a8a', green: '#43e397' }
 
@@ -21,6 +22,7 @@ export function keepToken(code: string, token: string | null) {
 export interface CardNode {
   node_code: string
   display_name: string | null
+  twitter_handle?: string | null
   is_verified: boolean
   is_genesis?: boolean
   is_online?: boolean
@@ -37,13 +39,8 @@ export function fmtUptime(secs: number): string {
   return `${Math.floor(secs / 86400)}d ${Math.floor((secs % 86400) / 3600)}h`
 }
 
-function fmtTusd(n: number): string {
-  if (n >= 1e6) return `₸${(n / 1e6).toFixed(2)}M`
-  if (n >= 1e4) return `₸${(n / 1e3).toFixed(1)}K`
-  return `₸${Math.round(n)}`
-}
-
 export default function NodeCard({ node, side, children }: { node: CardNode; side?: ReactNode; children?: ReactNode }) {
+  const name = node.display_name || node.node_code
   const figures = [
     { label: 'Earned', value: fmtTusd(node.total_tusd_earned) },
     { label: 'Blocks', value: String(node.blocks_won) },
@@ -51,20 +48,21 @@ export default function NodeCard({ node, side, children }: { node: CardNode; sid
   ]
   return (
     <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 14, padding: 16 }}>
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
-        <div style={{ minWidth: 0 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <NodePfp handle={node.twitter_handle} name={name} size={50} />
+        <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-            <span translate="no" style={{ fontSize: 19, fontWeight: 600, lineHeight: 1.25, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{node.display_name || node.node_code}</span>
+            <StatusDot online={!!node.is_online} />
+            <span translate="no" style={{ fontSize: headSize(name, 19, 200), fontWeight: 600, lineHeight: 1.3, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</span>
             {node.is_verified && <VerifiedBadge />}
             {node.is_genesis && <GenesisBadge />}
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginTop: 4, fontSize: 13, color: C.muted, whiteSpace: 'nowrap' }}>
-            <span aria-hidden style={{ width: 7, height: 7, borderRadius: '50%', flexShrink: 0, background: node.is_online ? C.green : '#555' }} />
-            <span>{node.is_online ? 'Online now' : 'Offline'}</span>
+          {/* the code, and on the same line what can be done from here: the name keeps the whole width */}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, fontSize: 13, color: C.muted, whiteSpace: 'nowrap' }}>
             <span translate="no">#{node.node_code}</span>
+            {side}
           </div>
         </div>
-        {side}
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8, marginTop: 14 }}>
         {figures.map(f => (

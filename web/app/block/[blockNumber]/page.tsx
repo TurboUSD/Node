@@ -8,6 +8,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import NodeOverlay from '@/components/NodeOverlay'
+import { Pager } from '@/components/NodeBits'
 import { VerifiedBadge, UnverifiedBadge, GenesisBadge } from '@/components/NodeBadges'
 
 const C = {
@@ -229,17 +230,10 @@ export default function BlockPage({ params }: { params: { blockNumber: string } 
               </p>
             </div>
 
-            {/* Prev / Next navigation — with a centered link to the full list */}
-            <div style={s.navRow}>
-              {prevNum != null
-                ? <a href={`/block/${prevNum}`} className="tc-btn tc-btn--ghost" style={{ padding: '0.7rem 1.2rem', fontSize: 14 }}>Previous</a>
-                : <span className="tc-btn tc-btn--ghost" aria-disabled="true" style={{ padding: '0.7rem 1.2rem', fontSize: 14 }}>Previous</span>
-              }
-              <a href="/blocks" style={s.navListLink}>☰ All blocks</a>
-              {nextNum != null
-                ? <a href={`/block/${nextNum}`} className="tc-btn tc-btn--ghost" style={{ padding: '0.7rem 1.2rem', fontSize: 14 }}>Next</a>
-                : <span className="tc-btn tc-btn--ghost" aria-disabled="true" style={{ padding: '0.7rem 1.2rem', fontSize: 14 }}>Next</span>
-              }
+            {/* The whole list, and back and forward from here */}
+            <div className="nd-nav">
+              <a href="/blocks" className="tc-btn tc-btn--ghost">All blocks</a>
+              <Pager at={block.block_number} total={tipNum} prev={prevNum != null ? `/block/${prevNum}` : null} next={nextNum != null ? `/block/${nextNum}` : null} />
             </div>
           </>
         )}
@@ -278,7 +272,7 @@ const s: Record<string, React.CSSProperties> = {
 
   header: {
     display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
-    width: '100%', maxWidth: 992, margin: '0 auto', padding: '20px 16px 0', boxSizing: 'border-box',
+    width: '100%', maxWidth: 680, margin: '0 auto', padding: '20px 20px 0', boxSizing: 'border-box',
   },
   back: { color: '#c5c5c5', textDecoration: 'none', fontSize: 14, whiteSpace: 'nowrap' },
   logo: { fontSize: 16, fontWeight: 'bold', color: C.text },
@@ -328,8 +322,6 @@ const s: Record<string, React.CSSProperties> = {
   dim: { color: C.muted, fontSize: 14 },
   btn: { display: 'inline-block', padding: '10px 20px', border: `1px solid ${C.border}`, borderRadius: 8, color: C.text, textDecoration: 'none', fontSize: 14, marginTop: 16 },
 
-  navRow:         { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
-  navListLink:    { color: C.muted, textDecoration: 'none', fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap', flexShrink: 0 },
   // Neutral dark-gray buttons matching the detail-table surface chips — the solid
   // blue stood out too much against the page. Still clearly readable on black.
 }

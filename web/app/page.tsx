@@ -5,8 +5,9 @@
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react'
 import Link from 'next/link'
 import { supabase } from '@/lib/supabase'
+import { NodePfp, StatusDot, cleanHandle, fmtTusd, headSize, nameSize, pfpSources, ScrollList } from '@/components/NodeBits'
 import NetworkState from '@/components/NetworkState'
-import { LocationNote, LOCATION_HELP, VerifiedBadge } from '@/components/NodeBadges'
+import { GenesisBadge, LocationModal, LocationNote, UnverifiedBadge, VerifiedBadge } from '@/components/NodeBadges'
 
 // ── Brand tokens ──────────────────────────────────────────────────────────────
 const C = {
@@ -480,11 +481,14 @@ export default function NetworkPage() {
           {activeList.length === 0
             ? <p style={s.empty}>No nodes online.</p>
             : <div className="tn-online">
-              {activeList.map(node => (
-                <OnlineNodeCard key={node.node_code} node={node} wide={winW >= 640 && winW < 900} onClick={() => setSelectedNode(node)} />
-              ))}
-              {/* on a computer the list is as tall as the map: while it is short, the free place invites */}
-              {activeList.length < 3 && <Link href="/node" className="tn-free">Your node could be here.</Link>}
+              {/* three in view, the rest by scrolling */}
+              <ScrollList rows={3} rowH={winW >= 640 && winW < 900 ? 66 : 88}>
+                {activeList.map(node => (
+                  <OnlineNodeCard key={node.node_code} node={node} wide={winW >= 640 && winW < 900} onClick={() => setSelectedNode(node)} />
+                ))}
+              </ScrollList>
+              {/* on a computer the column is as tall as the map: what the nodes leave free invites */}
+              <Link href="/node" className="tn-free">Your node could be here.</Link>
             </div>
           }
         </section>
@@ -505,7 +509,7 @@ export default function NetworkPage() {
                     nodes={[...nodes].sort((a, b) => b.total_tusd_earned - a.total_tusd_earned)}
                     right={(node: NodeRow) => (
                       <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                        <div style={{ fontSize: 13, fontWeight: 'bold', color: C.green }}>₸{node.total_tusd_earned.toFixed(2)}</div>
+                        <div style={{ fontSize: 13, fontWeight: 'bold', color: C.green }}>{fmtTusd(node.total_tusd_earned)}</div>
                         <div style={{ fontSize: 10, color: C.muted, marginTop: 1 }}>{node.blocks_won} blocks</div>
                       </div>
                     )}
@@ -538,16 +542,16 @@ export default function NetworkPage() {
                   {leaderSort === 'communities'
                     ? (communityBoard.length === 0
                         ? <p style={s.empty}>No communities yet. Node owners add theirs in the node settings.</p>
-                        : communityBoard.map((c, idx) => (
+                        : <ScrollList rows={8} rowH={66}>{communityBoard.map((c, idx) => (
                             <CommunityRowCard key={c.project_key} community={c} rank={idx} />
-                          )))
-                    : leaderboard.map((node, idx) => (
+                          ))}</ScrollList>)
+                    : <ScrollList rows={8} rowH={66}>{leaderboard.map((node, idx) => (
                     <NodeRowCard key={node.node_code} node={node}
                       prefix={<div style={s.rank}>{idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`}</div>}
                       right={
                         leaderSort === 'rewards'
                           ? <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                              <div style={{ fontSize: 14, fontWeight: 'bold', color: C.green }}>₸{node.total_tusd_earned.toFixed(2)}</div>
+                              <div style={{ fontSize: 14, fontWeight: 'bold', color: C.green }}>{fmtTusd(node.total_tusd_earned)}</div>
                               <div style={{ fontSize: 11, color: C.muted, marginTop: 2 }}>{node.blocks_won} blocks</div>
                             </div>
                           : <div style={{ textAlign: 'right', flexShrink: 0 }}>
@@ -559,7 +563,7 @@ export default function NetworkPage() {
                       }
                       onClick={() => setSelectedNode(node)}
                     />
-                  ))}
+                  ))}</ScrollList>}
                 </>
           }
         </section>
@@ -636,9 +640,10 @@ export default function NetworkPage() {
           .tn-lane { max-width: 992px; margin: 0 auto; padding: 0 8px; }
           .tusd-lane { max-width: calc(100% - 150px) !important; mask-image: linear-gradient(90deg, transparent, #000 48px); }
           .tn-duo { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 24px; align-items: stretch; }
-          .tn-online { height: 300px; display: flex; flex-direction: column; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #333 transparent; }
-          .tn-online > div { flex: none; }
-          .tn-free { flex: 1; min-height: 88px; display: flex; align-items: center; justify-content: center; border: 1px dashed rgba(67,227,151,0.4); border-radius: 14px; color: #43e397; font-size: 14px; text-decoration: none; }
+          .tn-map { height: 340px; }
+          .tn-online { height: 340px; display: flex; flex-direction: column; gap: 8px; }
+          .tn-online > .nd-list { flex: none; }
+          .tn-free { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; border: 1px dashed rgba(67,227,151,0.4); border-radius: 14px; color: #43e397; font-size: 14px; text-decoration: none; }
           .tn-free:hover { border-color: #43e397; background: rgba(0,202,106,0.08); }
         }
         @media (min-width: 720px) { .tn-stats { grid-template-columns: 1.9fr 1fr 1fr; } .tn-three { grid-column: auto; padding-inline: 26px !important; } }
@@ -768,87 +773,6 @@ function Growth({ trend }: { trend: number[] }) {
   )
 }
 
-const VERIFY_HELP =
-  'Verification pending.\n\nTo get verified:\n' +
-  '1. Post a video on X showing this node running, tagging @turbousd\n' +
-  '2. Write your node name on paper, show it matches your screen\n' +
-  '3. Include the wallet holding your TUSD\n' +
-  '4. We manually review and whitelist your node'
-
-const GENESIS_HELP =
-  'Genesis node ⚡\n\nOne of the founding nodes that joined the TurboUSD network at launch. ' +
-  'The lightning badge is permanent. It marks the earliest supporters of the network.'
-
-// Dark, centered info modal (the native alert() was a white browser popup
-// pinned to the top — ugly on desktop, worse on mobile).
-function InfoModal({ title, body, onClose }: { title: string; body: string; onClose: () => void }) {
-  return (
-    <div
-      onClick={e => { e.stopPropagation(); onClose() }}
-      style={{
-        position: 'fixed', inset: 0, zIndex: 3000, background: 'rgba(0,0,0,.72)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20,
-      }}
-    >
-      <div
-        onClick={e => e.stopPropagation()}
-        style={{
-          background: '#111413', border: `1px solid ${C.border}`, borderRadius: 14,
-          padding: '22px 24px', maxWidth: 420, width: '100%', color: C.text,
-          boxShadow: '0 18px 60px rgba(0,0,0,.6)', position: 'relative',
-        }}
-      >
-        <button onClick={onClose} aria-label="Close" style={{
-          position: 'absolute', top: 10, right: 12, background: 'none', border: 'none',
-          color: C.muted, fontSize: 16, cursor: 'pointer', lineHeight: 1,
-        }}>✕</button>
-        <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 10 }}>{title}</div>
-        <div style={{ fontSize: 13, color: '#c5c5c5', lineHeight: 1.55, whiteSpace: 'pre-line' }}>
-          {body}
-        </div>
-      </div>
-    </div>
-  )
-}
-
-function UnverifiedBadge({ size = 10 }: { size?: number }) {
-  const [open, setOpen] = useState(false)
-  return (
-    <>
-      <span
-        title="Verification pending. Tap for how to get verified"
-        onClick={e => { e.stopPropagation(); e.preventDefault(); setOpen(true) }}
-        style={{
-          position: 'relative', display: 'inline-block', fontSize: size,
-          color: '#8a8a8a', fontWeight: 700, flexShrink: 0, cursor: 'help',
-          lineHeight: 1, padding: '0 1px',
-        }}
-      >
-        ✓
-        <span style={{
-          position: 'absolute', left: '-15%', right: '-15%', top: '48%',
-          borderTop: '2px solid #e5484d', transform: 'rotate(45deg)',
-        }} />
-      </span>
-      {open && <InfoModal title="Verification pending" body={VERIFY_HELP.replace('Verification pending.\n\n', '')} onClose={() => setOpen(false)} />}
-    </>
-  )
-}
-
-function GenesisBadge({ size = 11 }: { size?: number }) {
-  const [open, setOpen] = useState(false)
-  return (
-    <>
-      <span
-        title="Genesis node. Tap to learn more"
-        onClick={e => { e.stopPropagation(); e.preventDefault(); setOpen(true) }}
-        style={{ fontSize: size, flexShrink: 0, cursor: 'help' }}
-      >⚡</span>
-      {open && <InfoModal title="Genesis node ⚡" body={GENESIS_HELP.replace('Genesis node ⚡\n\n', '')} onClose={() => setOpen(false)} />}
-    </>
-  )
-}
-
 function GetNotifiedBanner() {
   // Dismissal persists 7 days (localStorage timestamp). Start hidden and
   // decide in an effect so SSR/hydration never disagree about the DOM.
@@ -928,7 +852,7 @@ function NodeMap({ nodes, favs, onSelect }: { nodes: NodeRow[]; favs: Record<str
         marker._isNodeMarker = true
 
         // Privacy: the map shows the COUNTRY only, never the city.
-        const loc = node.country ?? ''
+        const loc = escHtml(node.country ?? '')
         const sinceStr = node.created_at
           ? new Date(node.created_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
           : '—'
@@ -936,13 +860,14 @@ function NodeMap({ nodes, favs, onSelect }: { nodes: NodeRow[]; favs: Record<str
         // The id only appears here when the node HAS a name (otherwise the id is the
         // headline above). Twitter sits to the right of the country in turbo green.
         const hasName = !!node.display_name
-        const twh = node.twitter_handle ? node.twitter_handle.replace(/^@/, '') : ''
+        const twh = cleanHandle(node.twitter_handle)
+        const [pfp, pfp2] = pfpSources(twh)
         const infoSvg = `<svg width="11" height="11" viewBox="0 0 16 16" onclick="event.stopPropagation();window.__turboLocInfo&&window.__turboLocInfo()" style="vertical-align:super;cursor:pointer"><title>Approximate location — tap for details</title><circle cx="8" cy="8" r="7" fill="none" stroke="#8a8a8a" stroke-width="1.4"/><circle cx="8" cy="4.7" r="1.05" fill="#8a8a8a"/><rect x="7.05" y="6.6" width="1.9" height="5" rx="0.95" fill="#8a8a8a"/></svg>`
         const metaParts: string[] = []
         if (hasName) metaParts.push(`#${node.node_code}`)
         if (loc)     metaParts.push(`${loc}${infoSvg}`)
         if (twh)     metaParts.push(`<a href="https://x.com/${twh}" target="_blank" rel="noreferrer" onclick="event.stopPropagation()" style="color:#43e397;text-decoration:none">@${twh}</a>`)
-        const line2 = metaParts.length ? `<div style="font-size:12px;color:#8a8a8a;margin-bottom:10px">${metaParts.join(' · ')}</div>` : ''
+        const line2 = metaParts.length ? `<div style="font-size:12px;color:#8a8a8a">${metaParts.join(' · ')}</div>` : ''
 
         // ★ favourite community tag, to the right of the name (links to its page),
         // with "(+N)" when the node belongs to N more communities.
@@ -956,17 +881,22 @@ function NodeMap({ nodes, favs, onSelect }: { nodes: NodeRow[]; favs: Record<str
           : ''
         const popupHtml = `
           <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;min-width:272px;background:#111;border:1px solid #222;border-radius:12px;padding:14px 16px;box-shadow:0 8px 32px #000a">
-            <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
-              <span style="width:8px;height:8px;border-radius:50%;background:${online ? '#43e397' : '#555'};flex-shrink:0${online ? ';animation:tgNodePulse 2.4s ease-in-out infinite' : ''}"></span>
-              <span translate="no" style="font-weight:700;font-size:14px;color:#e8e8e8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${node.display_name || node.node_code}</span>
-              ${node.is_verified ? '<span style="font-size:11px;color:#5b8dee;flex-shrink:0">✓</span>' : ''}
-              ${favTag}
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+              ${twh ? `<img src="${pfp}" alt="" width="40" height="40" onerror="if(this.dataset.b)this.remove();else{this.dataset.b=1;this.src='${pfp2}'}" referrerpolicy="no-referrer" style="width:40px;height:40px;border-radius:6px;object-fit:cover;flex-shrink:0">` : ''}
+              <div style="min-width:0;flex:1">
+              <div style="display:flex;align-items:center;gap:8px;margin-bottom:3px">
+                <span style="width:8px;height:8px;border-radius:50%;background:${online ? '#43e397' : '#444'};flex-shrink:0${online ? ';animation:tgNodePulse 2.4s ease-in-out infinite' : ''}"></span>
+                <span translate="no" style="font-weight:700;font-size:${nameSize(node.display_name || node.node_code, 14, 16)}px;color:#e8e8e8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(node.display_name || node.node_code)}</span>
+                ${node.is_verified ? '<span style="font-size:11px;color:#5b8dee;flex-shrink:0">✓</span>' : ''}
+                ${favTag}
+              </div>
+              ${line2}
+              </div>
             </div>
-            ${line2}
             <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:12px">
               <div style="background:#181818;border-radius:7px;padding:8px 8px">
                 <div style="font-size:9px;color:#8a8a8a;text-transform:uppercase;letter-spacing:.5px">Rewards</div>
-                <div style="font-size:12px;font-weight:700;color:#43e397;margin-top:2px">₸${node.total_tusd_earned.toFixed(1)}</div>
+                <div style="font-size:12px;font-weight:700;color:#43e397;margin-top:2px">${fmtTusd(node.total_tusd_earned)}</div>
               </div>
               <div style="background:#181818;border-radius:7px;padding:8px 8px">
                 <div style="font-size:9px;color:#8a8a8a;text-transform:uppercase;letter-spacing:.5px">Uptime</div>
@@ -1114,7 +1044,7 @@ function NodeMap({ nodes, favs, onSelect }: { nodes: NodeRow[]; favs: Record<str
         Approximate on purpose: country level only.
       </p>
       {locInfoOpen && (
-        <InfoModal title="Approximate location" body={LOCATION_HELP} onClose={() => setLocInfoOpen(false)} />
+        <LocationModal onClose={() => setLocInfoOpen(false)} />
       )}
     </section>
   )
@@ -1124,46 +1054,38 @@ function OnlineNodeCard({ node, onClick, wide }: { node: NodeRow; onClick: () =>
   const firstOnline = new Date(node.created_at).toLocaleDateString('en-GB', {
     day: 'numeric', month: 'short', year: '2-digit',
   })
-  // FIXED-WIDTH grid so the four stats line up in the SAME columns on every
-  // card (they used to shift around because flex chips are content-sized). On
-  // desktop the grid sits to the RIGHT of the name; on mobile it drops below,
-  // still tabulated. Same template both ways → everything reads down a column.
+  const name = node.display_name || `Node #${node.node_code}`
+  // The same four columns on every card, so everything reads down a column: beside the name on a wide card, under it
+  // on the rest. Shares of the card, not pixels: with the picture on the left a phone has little to spare.
   const stats = (
-    <div style={{
-      display: 'grid',
-      gridTemplateColumns: '84px 66px 46px 78px',
-      columnGap: 8,
+    <div className={wide ? undefined : 'nd-chips'} style={{
+      display: 'grid', columnGap: 6,
       ...(wide
-        ? { marginLeft: 'auto', flexShrink: 0, alignItems: 'center' }
-        : { marginTop: 8, width: '100%' }),
+        ? { gridTemplateColumns: '72px 70px 52px 62px', marginLeft: 'auto', flexShrink: 0, alignItems: 'center' }
+        : { marginTop: 6, width: '100%' }),
     }}>
       <StatChip label="Since" value={firstOnline} />
       <StatChip label="Uptime" value={totalUptime(node) > 0 ? fmtUptimeSecs(totalUptime(node)) : '—'} />
       <StatChip label="Blocks" value={String(node.blocks_won)} color={node.blocks_won > 0 ? C.green : undefined} />
-      <StatChip label="Earned" value={`₸${node.total_tusd_earned.toFixed(1)}`} color={node.total_tusd_earned > 0 ? C.green : undefined} />
+      <StatChip label="Earned" value={fmtTusd(node.total_tusd_earned)} color={node.total_tusd_earned > 0 ? C.green : undefined} />
     </div>
   )
   return (
-    <div style={s.nodeRow} onClick={onClick} role="button" tabIndex={0}
+    <div style={{ ...s.nodeRow, padding: 12, gap: 12 }} onClick={onClick} role="button" tabIndex={0}
       onKeyDown={e => e.key === 'Enter' && onClick()}>
-      {/* Online pulse */}
-      <div style={{
-        width: 7, height: 7, borderRadius: '50%', flexShrink: 0,
-        background: C.green, boxShadow: `0 0 6px ${C.green}88`,
-      }} />
+      <NodePfp handle={node.twitter_handle} name={name} size={wide ? 40 : 62} />
 
       {/* Main content */}
       <div style={{ flex: 1, minWidth: 0, ...(wide ? { display: 'flex', alignItems: 'center', gap: 16 } : {}) }}>
-        {/* Row 1: name + badges + code */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' as const, ...(wide ? { minWidth: 0 } : {}) }}>
-          <span translate="no" style={{ ...s.nodeName, color: C.text }}>
-            {node.display_name || `Node #${node.node_code}`}
-          </span>
+        {/* Row 1: status + name + badges + code. The name shrinks, and only then is cut. */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+          <StatusDot online={node.is_online} />
+          <span translate="no" style={{ ...s.nodeName, color: C.text, minWidth: 0, fontSize: nameSize(name, 15, wide ? 20 : 15) }}>{name}</span>
           {node.is_verified
             ? <span style={{ fontSize: 11, color: '#1d9bf0', fontWeight: 700 }}>✓</span>
             : <UnverifiedBadge size={11} />}
           {node.is_genesis && <GenesisBadge size={11} />}
-          {node.display_name && <span style={{ ...s.nodeCode, marginLeft: 2 }}>#{node.node_code}</span>}
+          {node.display_name && <span style={{ ...s.nodeCode, marginLeft: 2, flexShrink: 0 }}>#{node.node_code}</span>}
         </div>
         {/* Stats — right of the name on desktop, second row on mobile */}
         {stats}
@@ -1174,10 +1096,9 @@ function OnlineNodeCard({ node, onClick, wide }: { node: NodeRow; onClick: () =>
 
 function StatChip({ label, value, color }: { label: string; value: string; color?: string }) {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column' as const, gap: 1, minWidth: 0 }}>
-      <span style={{ fontSize: 10, color: '#8a8a8a', textTransform: 'uppercase', fontFamily: 'var(--tc-label)' as const, letterSpacing: 0.6 }}>{label}</span>
-      <span style={{ fontSize: 13, fontWeight: 600, color: color ?? C.text,
-        overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{value}</span>
+    <div className="nd-chip">
+      <span>{label}</span>
+      <b style={color ? { color } : undefined}>{value}</b>
     </div>
   )
 }
@@ -1192,21 +1113,19 @@ function LeaderColumn({ title, nodes, right, onSelect }: {
     <div>
       <div style={{ fontSize: 13, fontWeight: 600, color: '#c5c5c5', marginBottom: 12,
                     height: 18, lineHeight: '18px', display: 'flex', alignItems: 'center', gap: 4, overflow: 'hidden' }}>{title}</div>
+      <ScrollList rows={8} rowH={58}>
       {nodes.map((node, idx) => (
         <div key={node.node_code} style={{ ...s.nodeRow, padding: '10px 12px' }} onClick={() => onSelect(node)} role="button" tabIndex={0} onKeyDown={e => e.key === 'Enter' && onSelect(node)}>
           <div style={{ ...s.rank, fontSize: 11 }}>{idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`}</div>
-          <div style={{
-            width: 6, height: 6, borderRadius: '50%', flexShrink: 0,
-            background: node.is_online ? C.green : '#2a2a2a',
-            boxShadow: node.is_online ? `0 0 5px ${C.green}88` : 'none',
-          }} />
+          <NodePfp handle={node.twitter_handle} name={node.display_name || node.node_code} size={34} />
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'nowrap' as const, overflow: 'hidden' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 5, minWidth: 0 }}>
+              <StatusDot online={node.is_online} size={6} />
               {/* Plain span, NOT a link: clicking anywhere on the row (name
                   included) opens the same bottom-sheet overlay as the Nodes
                   Online list. The standalone /node/<code> page stays reachable
                   from the overlay's own link. */}
-              <span translate="no" style={{ fontSize: 12, fontWeight: 600, color: C.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              <span translate="no" style={{ lineHeight: 1.4, fontSize: nameSize(node.display_name || node.node_code, 12.5, 13, 0.82), fontWeight: 600, color: C.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {node.display_name || `Node #${node.node_code}`}
               </span>
               {node.is_verified
@@ -1224,6 +1143,7 @@ function LeaderColumn({ title, nodes, right, onSelect }: {
           {right(node)}
         </div>
       ))}
+      </ScrollList>
     </div>
   )
 }
@@ -1246,13 +1166,13 @@ function CommunityColumn({ title, rows }: { title: string; rows: CommunityRow[] 
                     height: 18, lineHeight: '18px', display: 'flex', alignItems: 'center', gap: 4, overflow: 'hidden' }}>{title}</div>
       {rows.length === 0
         ? <p style={s.empty}>No communities yet.</p>
-        : rows.map((c, idx) => (
+        : <ScrollList rows={8} rowH={58}>{rows.map((c, idx) => (
             <a key={c.project_key} href={`/community/${encodeURIComponent(c.project_key)}`}
-              style={{ ...s.nodeRow, padding: '9px 10px', textDecoration: 'none' }}>
+              style={{ ...s.nodeRow, padding: '10px 12px', textDecoration: 'none' }}>
               <div style={{ ...s.rank, fontSize: 11 }}>{idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`}</div>
-              <CommunityAvatar c={c} />
+              <CommunityAvatar c={c} size={34} />
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 12, fontWeight: 600, color: C.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <div style={{ fontSize: 12.5, lineHeight: 1.4, fontWeight: 600, color: C.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {c.name}{c.symbol ? <span style={{ color: C.muted, fontWeight: 400, marginLeft: 5, fontSize: 10 }}>{c.symbol}</span> : null}
                 </div>
                 <div style={{ fontSize: 11, color: C.muted, marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -1264,7 +1184,7 @@ function CommunityColumn({ title, rows }: { title: string; rows: CommunityRow[] 
                 <div style={{ fontSize: 10, color: C.muted, marginTop: 1 }}>blocks</div>
               </div>
             </a>
-          ))}
+          ))}</ScrollList>}
     </div>
   )
 }
@@ -1273,9 +1193,9 @@ function CommunityRowCard({ community: c, rank }: { community: CommunityRow; ran
   return (
     <a href={`/community/${encodeURIComponent(c.project_key)}`} style={{ ...s.nodeRow, textDecoration: 'none' }}>
       <div style={s.rank}>{rank === 0 ? '🥇' : rank === 1 ? '🥈' : rank === 2 ? '🥉' : `#${rank + 1}`}</div>
-      <CommunityAvatar c={c} size={26} />
+      <CommunityAvatar c={c} size={42} />
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 15, fontWeight: 600, color: C.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        <div style={{ fontSize: 15, lineHeight: 1.35, fontWeight: 600, color: C.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {c.name}{c.symbol ? <span style={{ color: C.muted, fontWeight: 400, marginLeft: 6, fontSize: 11 }}>{c.symbol}</span> : null}
         </div>
         <div style={{ fontSize: 13, color: C.muted, marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -1296,23 +1216,18 @@ function NodeRowCard({ node, right, prefix, onClick }: {
   prefix?: React.ReactNode
   onClick: () => void
 }) {
+  const name = node.display_name || `Node #${node.node_code}`
   return (
     <div style={s.nodeRow} onClick={onClick} role="button" tabIndex={0}
       onKeyDown={e => e.key === 'Enter' && onClick()}>
       {prefix}
-      <div style={{
-        width: 7, height: 7, borderRadius: '50%', flexShrink: 0,
-        background: node.is_online ? C.green : '#2a2a2a',
-        boxShadow: node.is_online ? `0 0 6px ${C.green}88` : 'none',
-      }} />
+      <NodePfp handle={node.twitter_handle} name={name} size={42} />
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={s.nodeName}>
-          <span translate="no" style={{ color: C.text, fontWeight: 600 }}>
-            {node.display_name || `Node #${node.node_code}`}
-          </span>
-          {node.is_verified ? <span style={s.verifiedBadge}>✓</span> : <span style={{ marginLeft: 6 }}><UnverifiedBadge size={11} /></span>}
-          {node.is_genesis  && <span style={s.genesisBadge}>⚡</span>}
-          {node.display_name && <span style={s.nodeCode}>#{node.node_code}</span>}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+          <StatusDot online={node.is_online} size={7} />
+          <span translate="no" style={{ ...s.nodeName, minWidth: 0, fontSize: nameSize(name, 15, 11.5) }}>{name}</span>
+          {node.is_verified ? <span style={{ ...s.verifiedBadge, marginLeft: 0 }}>✓</span> : <UnverifiedBadge size={11} />}
+          {node.is_genesis  && <span style={{ ...s.genesisBadge, marginLeft: 0 }}>⚡</span>}
         </div>
         {/* Leaderboard cards show the LOCATION (not the bio), left-aligned
             under the name. */}
@@ -1360,44 +1275,38 @@ function NodeDetail({ node, fav, onClose }: { node: NodeRow; fav?: FavProject; o
       <div style={s.panel} role="dialog" aria-modal="true">
         <button style={s.closeBtn} onClick={onClose} aria-label="Close">✕</button>
 
-        {/* Line 1: online dot (soft pulse) + name + verified/unverified + genesis */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6, flexWrap: 'wrap' }}>
-          <span style={{
-            width: 10, height: 10, borderRadius: '50%', flexShrink: 0,
-            background: node.is_online ? C.green : '#333',
-            boxShadow: node.is_online ? `0 0 8px ${C.green}88` : 'none',
-            animation: node.is_online ? 'tgNodePulse 2.4s ease-in-out infinite' : undefined,
-          }} />
-          <span translate="no" style={{ fontSize: 18, fontWeight: 'bold', color: C.text }}>
-            {node.display_name || `Node #${node.node_code}`}
-          </span>
-          {node.is_verified ? <VerifiedBadge size={18} /> : <UnverifiedBadge size={14} />}
-          {node.is_genesis && <GenesisBadge size={16} />}
-          {fav && <FavTag fav={fav} />}
-        </div>
-
-        {/* Line 2: id · country + info · X handle. Inline text with " · " separators
-            (matches the public node page). NOT a center-aligned flex, so the info
-            icon renders as a real superscript instead of sitting on the baseline. */}
-        {(() => {
-          const parts: React.ReactNode[] = []
-          if (node.display_name) parts.push(<span key="id">#{node.node_code}</span>)
-          if (detailLocation) parts.push(<span key="loc">{detailLocation}<LocationNote /></span>)
-          if (node.twitter_handle) parts.push(
-            <a key="tw" href={`https://x.com/${node.twitter_handle.replace(/^@/, '')}`} target="_blank" rel="noreferrer"
-              style={{ color: C.green, textDecoration: 'none' }}>@{node.twitter_handle.replace(/^@/, '')}</a>,
-          )
-          return parts.length > 0 ? (
-            <div style={{ fontSize: 13, color: C.muted }}>
-              {parts.map((p, i) => <span key={i}>{i > 0 && ' · '}{p}</span>)}
+        {/* The owner's picture, as tall as the lines beside it: status, name and badges, then id · country · X. */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
+          <NodePfp handle={node.twitter_handle} name={(node.display_name || `Node #${node.node_code}`)} size={70} />
+          <div style={{ flex: 1, minWidth: 0, paddingInlineEnd: 28 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+              <StatusDot online={!!node.is_online} size={9} />
+              <span translate="no" style={{ margin: 0, fontWeight: 'bold', lineHeight: 1.25, fontSize: headSize((node.display_name || `Node #${node.node_code}`), 19, 260), minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{(node.display_name || `Node #${node.node_code}`)}</span>
+              {node.is_verified ? <VerifiedBadge size={17} /> : <UnverifiedBadge size={14} />}
+              {node.is_genesis && <GenesisBadge size={16} />}
             </div>
-          ) : null
-        })()}
-
-        {/* Line 3: live status — Online now if online, else last seen. */}
-        <div style={{ fontSize: 13, color: C.muted, marginTop: 3, marginBottom: 16 }}>
-          {node.is_online ? 'Online now' : node.last_seen_at ? `Last seen ${timeSince(node.last_seen_at)}` : 'Offline'}
+            {(() => {
+              const parts: React.ReactNode[] = []
+              if (node.display_name) parts.push(<span key="id">#{node.node_code}</span>)
+              if (detailLocation) parts.push(<span key="loc">{detailLocation}<LocationNote /></span>)
+              if (node.twitter_handle) parts.push(
+                <a key="tw" href={`https://x.com/${node.twitter_handle.replace(/^@/, '')}`} target="_blank" rel="noreferrer"
+                  style={{ color: C.green, textDecoration: 'none' }}>@{node.twitter_handle.replace(/^@/, '')}</a>,
+              )
+              return parts.length > 0 ? (
+                <div style={{ fontSize: 13, color: C.muted }}>
+                  {parts.map((p, i) => <span key={i}>{i > 0 && ' · '}{p}</span>)}
+                </div>
+              ) : null
+            })()}
+            {/* Line 3: online now, or since when it is not. Two blocks, so each is translated whole. */}
+            <div style={{ display: 'flex', gap: 4, color: C.muted, fontSize: 13, marginTop: 3 }}>
+              {node.is_online ? <div>Online now</div> : node.last_seen_at ? <><div>Last seen</div><div>{timeSince(node.last_seen_at)}</div></> : <div>Offline</div>}
+            </div>
+          </div>
         </div>
+
+        {fav && <div style={{ display: 'flex', marginBottom: 14 }}><FavTag fav={fav} /></div>}
 
         {node.bio && (
           <p translate="no" style={{ color: '#c5c5c5', fontSize: 14, lineHeight: 1.7, margin: '0 0 20px' }}>{node.bio}</p>
@@ -1406,7 +1315,7 @@ function NodeDetail({ node, fav, onClose }: { node: NodeRow; fav?: FavProject; o
         {/* Stats grid — all four values share ONE muted-white colour (the old
             per-tier green/blue/yellow made the row look random). */}
         <div style={s.detailGrid}>
-          <DetailStat label="Total earned" value={`₸${node.total_tusd_earned.toFixed(4)}`} color={C.statVal} />
+          <DetailStat label="Total earned" value={`₸${node.total_tusd_earned.toLocaleString('en-US', { maximumFractionDigits: 2 })}`} color={C.statVal} />
           <DetailStat label="Blocks won"   value={String(node.blocks_won)}                 color={C.statVal} />
           <DetailStat label="Uptime"
             value={totalUptime(node) > 0 ? fmtUptimeSecs(totalUptime(node)) : '—'}
@@ -1555,7 +1464,7 @@ const s: Record<string, React.CSSProperties> = {
     padding: '12px 14px', marginBottom: 8, cursor: 'pointer',
     transition: 'border-color .15s',
   },
-  nodeName:     { fontSize: 15, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: C.text },
+  nodeName:     { lineHeight: 1.35, fontSize: 15, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: C.text },
   verifiedBadge:{ color: C.blue, fontSize: 11, marginLeft: 6, fontWeight: 'normal' },
   genesisBadge: { fontSize: 11, marginLeft: 4 },
   nodeCode:     { color: C.muted, fontSize: 10, marginLeft: 6, fontWeight: 'normal', opacity: 0.85 },

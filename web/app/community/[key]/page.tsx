@@ -10,6 +10,7 @@
 
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
+import { NodePfp, StatusDot, fmtTusd, nameSize } from '@/components/NodeBits'
 
 const C = {
   green:   '#43e397',
@@ -45,6 +46,7 @@ interface MemberProject {
 interface DirectoryRow {
   node_code:         string
   display_name:      string | null
+  twitter_handle:    string | null
   is_verified:       boolean
   is_online:         boolean
   total_tusd_earned: number
@@ -95,7 +97,7 @@ export default function CommunityPage({ params }: { params: { key: string } }) {
       if (memberProjects.length > 0) {
         const { data: dirs } = await supabase
           .from('public_node_directory')
-          .select('node_code, display_name, is_verified, is_online, total_tusd_earned, blocks_won, uptime_seconds, total_uptime_seconds, country')
+          .select('node_code, display_name, twitter_handle, is_verified, is_online, total_tusd_earned, blocks_won, uptime_seconds, total_uptime_seconds, country')
           .in('node_code', memberProjects.map(p => p.node_code))
         if (cancelled) return
         const favSet = new Set(memberProjects.filter(p => p.is_favorite).map(p => p.node_code))
@@ -164,7 +166,7 @@ export default function CommunityPage({ params }: { params: { key: string } }) {
               <StatPill label="Members"      value={String(community?.members_count ?? members.length)} color={C.text} />
               <StatPill label="Online now"   value={String(community?.members_online ?? members.filter(m => m.is_online).length)} color={C.green} />
               <StatPill label="Blocks mined" value={String(community?.blocks_won ?? members.reduce((a, m) => a + m.blocks_won, 0))} color={C.yellow} />
-              <StatPill label="₸ earned"     value={`₸${(community?.total_tusd_earned ?? members.reduce((a, m) => a + m.total_tusd_earned, 0)).toFixed(1)}`} color={C.green} />
+              <StatPill label="₸ earned"     value={fmtTusd(community?.total_tusd_earned ?? members.reduce((a, m) => a + m.total_tusd_earned, 0))} color={C.green} />
             </div>
 
             {/* ── Members table ── */}
@@ -208,17 +210,14 @@ function DesktopTable({ rows }: { rows: MemberRow[] }) {
         <a key={m.node_code} href={`/node/${m.node_code}`} style={s.tr}>
           <div style={{ ...s.td, ...s.cRank, color: C.muted }}>{idx + 1}</div>
           <div style={{ ...s.td, ...s.cName, display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
-            <span style={{
-              width: 6, height: 6, borderRadius: '50%', flexShrink: 0,
-              background: m.is_online ? C.green : '#2a2a2a',
-              boxShadow: m.is_online ? `0 0 5px ${C.green}88` : 'none',
-            }} />
+            <NodePfp handle={m.twitter_handle} name={nameLabel(m)} size={26} />
+            <StatusDot online={m.is_online} size={7} />
             <span style={{ ...s.ellip, fontWeight: 600 }}>{nameLabel(m)}</span>
             {m.is_verified && <span style={{ fontSize: 10, color: '#1d9bf0', flexShrink: 0 }}>✓</span>}
             {m.country && <span style={{ ...s.ellip, fontSize: 11, color: C.muted }}>{m.country}</span>}
           </div>
           <div style={{ ...s.td, ...s.cBlocks, color: m.blocks_won > 0 ? C.yellow : C.muted, fontWeight: 700 }}>{m.blocks_won}</div>
-          <div style={{ ...s.td, ...s.cEarned, color: m.total_tusd_earned > 0 ? C.green : C.muted, fontWeight: 700 }}>₸{m.total_tusd_earned.toFixed(1)}</div>
+          <div style={{ ...s.td, ...s.cEarned, color: m.total_tusd_earned > 0 ? C.green : C.muted, fontWeight: 700 }}>{fmtTusd(m.total_tusd_earned)}</div>
           <div style={{ ...s.td, ...s.cUptime, color: C.muted }}>{fmtUptimeSecs(m.total_uptime_seconds ?? m.uptime_seconds ?? 0)}</div>
         </a>
       ))}
@@ -231,19 +230,19 @@ function MobileList({ rows }: { rows: MemberRow[] }) {
     <div>
       {rows.map((m, idx) => (
         <a key={m.node_code} href={`/node/${m.node_code}`} style={s.mCard}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span style={{ color: C.muted, fontSize: 12, width: 20, flexShrink: 0 }}>{idx + 1}</span>
-            <span style={{
-              width: 6, height: 6, borderRadius: '50%', flexShrink: 0,
-              background: m.is_online ? C.green : '#2a2a2a',
-            }} />
-            <span style={{ ...s.ellip, fontWeight: 600, fontSize: 14, flex: 1, minWidth: 0 }}>{nameLabel(m)}</span>
+          <span style={{ color: C.muted, fontSize: 12, width: 14, flexShrink: 0 }}>{idx + 1}</span>
+          <NodePfp handle={m.twitter_handle} name={nameLabel(m)} size={42} />
+          <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+            <StatusDot online={m.is_online} size={7} />
+            <span translate="no" style={{ ...s.ellip, fontWeight: 600, fontSize: nameSize(nameLabel(m), 14, 18), flex: 1, minWidth: 0 }}>{nameLabel(m)}</span>
             <span style={{ color: m.blocks_won > 0 ? C.yellow : C.muted, fontWeight: 700, fontSize: 13, flexShrink: 0 }}>{m.blocks_won} blk</span>
           </div>
           <div style={s.mMeta}>
             {m.country && <span>{m.country}</span>}
-            <span>· ₸{m.total_tusd_earned.toFixed(1)}</span>
+            <span>· {fmtTusd(m.total_tusd_earned)}</span>
             <span>· {fmtUptimeSecs(m.total_uptime_seconds ?? m.uptime_seconds ?? 0)} uptime</span>
+          </div>
           </div>
         </a>
       ))}
@@ -257,7 +256,7 @@ const s: Record<string, React.CSSProperties> = {
   root:    { minHeight: '70vh', color: C.text, fontFamily: 'var(--tc-sans)' },
   header: {
     display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
-    width: '100%', maxWidth: 992, margin: '0 auto', padding: '20px 16px 0', boxSizing: 'border-box',
+    width: '100%', maxWidth: 832, margin: '0 auto', padding: '20px 16px 0', boxSizing: 'border-box',
   },
   back:    { color: '#c5c5c5', textDecoration: 'none', fontSize: 14, whiteSpace: 'nowrap' },
   logo:    { fontSize: 16, fontWeight: 'bold', color: C.text },
@@ -288,8 +287,8 @@ const s: Record<string, React.CSSProperties> = {
   cUptime:   { flex: '0 0 80px', textAlign: 'right' },
 
   // Cards (mobile)
-  mCard: { display: 'block', background: C.card, border: `1px solid ${C.border}`, borderRadius: 10, padding: '11px 14px', marginBottom: 8, textDecoration: 'none', color: C.text },
-  mMeta: { display: 'flex', flexWrap: 'wrap', gap: 6, fontSize: 11, color: C.muted, marginTop: 6, paddingLeft: 28 },
+  mCard: { display: 'flex', alignItems: 'center', gap: 10, background: C.card, border: `1px solid ${C.border}`, borderRadius: 10, padding: 11, marginBottom: 8, textDecoration: 'none', color: C.text },
+  mMeta: { display: 'flex', gap: 5, fontSize: 11, color: C.muted, marginTop: 4, whiteSpace: 'nowrap', overflow: 'hidden' },
 
   dim: { color: C.muted, fontSize: 14 },
   btn: { display: 'inline-block', padding: '10px 20px', border: `1px solid ${C.border}`, borderRadius: 8, color: C.text, textDecoration: 'none', fontSize: 14, marginTop: 16 },

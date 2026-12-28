@@ -10,6 +10,7 @@
 
 import { useEffect, useState } from 'react'
 import NetworkState from '@/components/NetworkState'
+import { Pager } from '@/components/NodeBits'
 import { supabase } from '@/lib/supabase'
 
 const C = {
@@ -104,16 +105,6 @@ export default function BlocksPage() {
             <h1 style={s.h1}>Mined blocks</h1>
             {total != null && <span style={s.count}>{total.toLocaleString()} total</span>}
           </div>
-          {/* Per-page selector sits on the title line (right); wraps below on narrow screens. */}
-          <div style={s.sizeRow}>
-            <span style={{ fontSize: 12, color: C.muted }}>Per page</span>
-            {PAGE_SIZES.map(n => (
-              <button key={n} onClick={() => { setPageSize(n); setPage(0) }}
-                style={n === pageSize ? { ...s.sizeBtn, ...s.sizeBtnActive } : s.sizeBtn}>
-                {n}
-              </button>
-            ))}
-          </div>
         </div>
 
         {loading && rows.length === 0
@@ -123,14 +114,18 @@ export default function BlocksPage() {
             : wide ? <DesktopTable rows={rows} /> : <MobileList rows={rows} />
         }
 
-        <div style={s.navRow}>
-          {hasPrev
-            ? <button onClick={() => setPage(p => Math.max(0, p - 1))} className="tc-btn tc-btn--ghost" style={{ padding: '0.7rem 1.2rem', fontSize: 14 }}>Previous</button>
-            : <span className="tc-btn tc-btn--ghost" aria-disabled="true" style={{ padding: '0.7rem 1.2rem', fontSize: 14 }}>Previous</span>}
-          <span style={s.pageInfo}>{totalPages != null ? `Page ${page + 1} / ${totalPages}` : `Page ${page + 1}`}</span>
-          {hasNext
-            ? <button onClick={() => setPage(p => p + 1)} className="tc-btn tc-btn--ghost" style={{ padding: '0.7rem 1.2rem', fontSize: 14 }}>Next</button>
-            : <span className="tc-btn tc-btn--ghost" aria-disabled="true" style={{ padding: '0.7rem 1.2rem', fontSize: 14 }}>Next</span>}
+        <div className="nd-nav">
+          <div className="nd-per">
+            <small style={{ fontSize: 12, color: C.muted }}>Per page</small>
+            {PAGE_SIZES.map(n => (
+              <button key={n} onClick={() => { setPageSize(n); setPage(0) }}
+                style={n === pageSize ? { ...s.sizeBtn, ...s.sizeBtnActive } : s.sizeBtn}>
+                {n}
+              </button>
+            ))}
+          </div>
+          <Pager at={page + 1} total={totalPages}
+            prev={hasPrev ? () => setPage(page - 1) : null} next={hasNext ? () => setPage(page + 1) : null} />
         </div>
       </div>
     </div>
@@ -187,7 +182,7 @@ const s: Record<string, React.CSSProperties> = {
   root:    { minHeight: '70vh', color: C.text, fontFamily: 'var(--tc-sans)' },
   header: {
     display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
-    width: '100%', maxWidth: 992, margin: '0 auto', padding: '20px 16px 0', boxSizing: 'border-box',
+    width: '100%', maxWidth: 932, margin: '0 auto', padding: '20px 16px 0', boxSizing: 'border-box',
   },
   back:    { color: '#c5c5c5', textDecoration: 'none', fontSize: 14, whiteSpace: 'nowrap' },
   logo:    { fontSize: 16, fontWeight: 'bold', color: C.text },
@@ -198,7 +193,6 @@ const s: Record<string, React.CSSProperties> = {
   count:    { fontSize: 13, color: C.muted },
   dim:      { color: C.muted, fontSize: 14 },
 
-  sizeRow:       { display: 'flex', alignItems: 'center', gap: 6 },
   sizeBtn:       { padding: '7px 12px', background: 'transparent', border: `1px solid ${C.border}`, borderRadius: 8, color: C.muted, fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', outline: 'none' },
   sizeBtnActive: { background: 'rgba(0,202,106,0.12)', color: C.green, borderColor: 'rgba(0,202,106,0.5)' },
 
@@ -221,6 +215,4 @@ const s: Record<string, React.CSSProperties> = {
   mMeta: { display: 'flex', flexWrap: 'wrap', gap: 6, fontSize: 11, color: C.muted, marginTop: 6 },
 
   // Pagination — same neutral dark-gray buttons as the block page prev/next.
-  navRow:         { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginTop: 18 },
-  pageInfo:       { fontSize: 13, color: C.muted },
 }

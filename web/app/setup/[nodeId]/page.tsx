@@ -150,7 +150,7 @@ export default function NodeSetupPage({ params }: { params: { nodeId: string } }
     // Fetch stats from the directory view (includes uptime_pct)
     supabase
       .from('public_node_directory')
-      .select('node_code, display_name, is_verified, is_genesis, is_online, blocks_won, total_tusd_earned, total_uptime_seconds, uptime_seconds')
+      .select('node_code, display_name, twitter_handle, is_verified, is_genesis, is_online, blocks_won, total_tusd_earned, total_uptime_seconds, uptime_seconds')
       .eq('node_code', nodeCode)
       .maybeSingle()
       .then(({ data }) => {
@@ -338,7 +338,7 @@ export default function NodeSetupPage({ params }: { params: { nodeId: string } }
           node={stats
             ? { ...stats, display_name: node.display_name, is_verified: node.is_verified }
             : { node_code: node.node_code, display_name: node.display_name, is_verified: node.is_verified, is_genesis: node.is_genesis, blocks_won: 0, total_tusd_earned: 0, total_uptime_seconds: 0, uptime_seconds: 0 }}
-          side={<a href={`/node/${node.node_code}`} style={{ color: C.green, fontSize: 13, whiteSpace: 'nowrap', padding: '4px 0', textDecoration: 'none' }}>View profile</a>}
+          side={<a href={`/node/${node.node_code}`} style={{ color: C.green, fontSize: 13, whiteSpace: 'nowrap', padding: '2px 0', textDecoration: 'none' }}>View profile</a>}
         />
 
         <div style={{ marginTop: 16 }}>

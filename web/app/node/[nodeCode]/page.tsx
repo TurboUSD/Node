@@ -11,6 +11,7 @@ import { useEffect, useState } from 'react'
 import { useParams } from 'next/navigation'
 import NetworkState from '@/components/NetworkState'
 import { supabase } from '@/lib/supabase'
+import { NodePfp, StatusDot, Pager, headSize, nameSize } from '@/components/NodeBits'
 import { VerifiedBadge, UnverifiedBadge, GenesisBadge, LocationNote } from '@/components/NodeBadges'
 
 const C = {
@@ -88,8 +89,7 @@ export default function PublicNodePage() {
   const [stats, setStats] = useState<NodeStats | null>(null)
   const [lastBlock, setLastBlock] = useState<{ block_number: number; mined_at: string } | null>(null)
   const [communities, setCommunities] = useState<NodeCommunity[]>([])
-  const [prevCode, setPrevCode] = useState<string | null>(null)   // neighbours in registration order
-  const [nextCode, setNextCode] = useState<string | null>(null)
+  const [order, setOrder] = useState<string[]>([])   // every node, in registration order
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)   // the backend did not answer
 
@@ -127,28 +127,16 @@ export default function PublicNodePage() {
       .then(({ data }) => setCommunities((data ?? []) as NodeCommunity[]))
   }, [nodeCode])
 
-  // Neighbours for the Prev/Next buttons — in registration order (join date), so
-  // "Previous" is the node registered just before this one and "Next" just after,
-  // matching the default order of the /nodes list.
+  // Back and forward go in registration order, the default order of the /nodes list.
   useEffect(() => {
-    if (!node?.created_at) return
     supabase
       .from('public_node_directory')
       .select('node_code')
-      .lt('created_at', node.created_at)
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle()
-      .then(({ data }) => setPrevCode((data as { node_code: string } | null)?.node_code ?? null))
-    supabase
-      .from('public_node_directory')
-      .select('node_code')
-      .gt('created_at', node.created_at)
       .order('created_at', { ascending: true })
-      .limit(1)
-      .maybeSingle()
-      .then(({ data }) => setNextCode((data as { node_code: string } | null)?.node_code ?? null))
-  }, [node?.created_at])
+      .limit(1000)
+      .then(({ data }) => setOrder(((data ?? []) as { node_code: string }[]).map(n => n.node_code)))
+  }, [])
+  const at = order.indexOf(nodeCode)
 
   if (loading) {
     return <main style={s.page}><p style={{ color: C.muted, textAlign: 'center', marginTop: 80 }}>Loading node {nodeCode}…</p></main>
@@ -186,46 +174,42 @@ export default function PublicNodePage() {
       </header>
 
       <div style={s.card}>
-        {/* Line 1: online dot (soft pulse) + name + verified/unverified + genesis */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6, flexWrap: 'wrap' }}>
-          <span style={{
-            width: 10, height: 10, borderRadius: '50%',
-            background: stats?.is_online ? C.green : '#333',
-            boxShadow: stats?.is_online ? `0 0 8px ${C.green}88` : 'none',
-            animation: stats?.is_online ? 'tgNodePulse 2.4s ease-in-out infinite' : undefined,
-            flexShrink: 0,
-          }} />
-          <h1 style={{ fontSize: 24, margin: 0 }}>{name}</h1>
-          {node.is_verified ? <VerifiedBadge /> : <UnverifiedBadge />}
-          {node.is_genesis  && <GenesisBadge />}
-        </div>
-
-        {/* Line 2: id · country + info · X handle (inline text, " · " separators). */}
-        {(() => {
-          const parts: React.ReactNode[] = []
-          if (node.display_name) parts.push(<span key="id">#{node.node_code}</span>)
-          if (location) parts.push(<span key="loc">{location}<LocationNote /></span>)
-          if (node.twitter_handle) parts.push(
-            <a key="tw" href={`https://x.com/${node.twitter_handle.replace(/^@/, '')}`} target="_blank" rel="noreferrer"
-              style={{ color: C.green, textDecoration: 'none' }}>@{node.twitter_handle.replace(/^@/, '')}</a>,
-          )
-          return parts.length > 0 ? (
-            <div style={{ color: C.muted, fontSize: 13 }}>
-              {parts.map((p, i) => <span key={i}>{i > 0 && ' · '}{p}</span>)}
+        {/* The owner's picture, as tall as the lines beside it: status, name and badges, then id · country · X. */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: node.bio ? 14 : 18 }}>
+          <NodePfp handle={node.twitter_handle} name={name} size={70} />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+              <StatusDot online={!!stats?.is_online} size={9} />
+              <h1 translate="no" style={{ margin: 0, fontWeight: 'bold', lineHeight: 1.25, fontSize: headSize(name, 23, 232), minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</h1>
+              {node.is_verified ? <VerifiedBadge size={17} /> : <UnverifiedBadge size={14} />}
+              {node.is_genesis && <GenesisBadge size={16} />}
             </div>
-          ) : null
-        })()}
-
-        {/* Line 3: live status — Online now if online, else last seen. */}
-        <div style={{ color: C.muted, fontSize: 13, marginTop: 3, marginBottom: node.bio ? 14 : 18 }}>
-          {stats?.is_online ? 'Online now' : stats?.last_seen_at ? `Last seen ${timeSince(stats.last_seen_at)}` : 'Offline'}
+            {(() => {
+              const parts: React.ReactNode[] = []
+              if (node.display_name) parts.push(<span key="id">#{node.node_code}</span>)
+              if (location) parts.push(<span key="loc">{location}<LocationNote /></span>)
+              if (node.twitter_handle) parts.push(
+                <a key="tw" href={`https://x.com/${node.twitter_handle.replace(/^@/, '')}`} target="_blank" rel="noreferrer"
+                  style={{ color: C.green, textDecoration: 'none' }}>@{node.twitter_handle.replace(/^@/, '')}</a>,
+              )
+              return parts.length > 0 ? (
+                <div style={{ color: C.muted, fontSize: 13 }}>
+                  {parts.map((p, i) => <span key={i}>{i > 0 && ' · '}{p}</span>)}
+                </div>
+              ) : null
+            })()}
+            {/* Line 3: online now, or since when it is not. Two blocks, so each is translated whole. */}
+            <div style={{ display: 'flex', gap: 4, color: C.muted, fontSize: 13, marginTop: 3 }}>
+              {stats?.is_online ? <div>Online now</div> : stats?.last_seen_at ? <><div>Last seen</div><div>{timeSince(stats?.last_seen_at)}</div></> : <div>Offline</div>}
+            </div>
+          </div>
         </div>
 
         {node.bio && <p translate="no" style={{ color: C.text, fontSize: 15, lineHeight: 1.7, margin: '0 0 20px' }}>{node.bio}</p>}
 
         {/* Same four cards, order and colours as the overlay card. */}
         <div style={s.statsGrid}>
-          <Stat label="Earned"  value={`₸${(stats?.total_tusd_earned ?? 0).toFixed(2)}`}    color={C.statVal} />
+          <Stat label="Earned"  value={`₸${(stats?.total_tusd_earned ?? 0).toLocaleString('en-US', { maximumFractionDigits: 2 })}`}    color={C.statVal} />
           <Stat label="Blocks"  value={String(stats?.blocks_won ?? 0)}                       color={C.statVal} />
           <Stat label="Uptime"  value={fmtUptime(totalUptime)}                               color={C.statVal} />
           <Stat label="Since"   value={joinDate(node.created_at)}                            color={C.statVal} />
@@ -267,15 +251,12 @@ export default function PublicNodePage() {
         </section>
       )}
 
-      {/* Navigate between nodes (registration order) + link to the full list. */}
-      <div style={s.navRow}>
-        {prevCode
-          ? <a href={`/node/${prevCode}`} className="tc-btn tc-btn--ghost" style={{ padding: '0.7rem 1.2rem', fontSize: 14 }}>Previous</a>
-          : <span className="tc-btn tc-btn--ghost" aria-disabled="true" style={{ padding: '0.7rem 1.2rem', fontSize: 14 }}>Previous</span>}
-        <a href="/nodes" style={s.navListLink}>☰ Node List</a>
-        {nextCode
-          ? <a href={`/node/${nextCode}`} className="tc-btn tc-btn--ghost" style={{ padding: '0.7rem 1.2rem', fontSize: 14 }}>Next</a>
-          : <span className="tc-btn tc-btn--ghost" aria-disabled="true" style={{ padding: '0.7rem 1.2rem', fontSize: 14 }}>Next</span>}
+      {/* The whole list, and back and forward from here */}
+      <div className="nd-nav">
+        <a href="/nodes" className="tc-btn tc-btn--ghost">Node list</a>
+        {at >= 0 && (
+          <Pager at={at + 1} total={order.length} prev={at > 0 ? `/node/${order[at - 1]}` : null} next={at < order.length - 1 ? `/node/${order[at + 1]}` : null} />
+        )}
       </div>
 
       <p style={{ textAlign: 'center', color: C.muted, fontSize: 12, marginTop: 18 }}>
@@ -325,7 +306,4 @@ const s: Record<string, React.CSSProperties> = {
     color: C.text, fontSize: 13, fontWeight: 600, textDecoration: 'none', whiteSpace: 'nowrap',
   },
 
-  // Prev / Node List / Next — same neutral dark buttons as the block page.
-  navRow:         { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginTop: 18 },
-  navListLink:    { color: C.muted, textDecoration: 'none', fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap', flexShrink: 0 },
 }

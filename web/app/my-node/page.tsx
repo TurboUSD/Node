@@ -26,7 +26,7 @@ export default function MyNodePage() {
     setBusy(true); setError(null)
     const { data, error: failed } = await supabase
       .from('public_node_directory')
-      .select('node_code, display_name, is_verified, is_genesis, is_online, blocks_won, total_tusd_earned, total_uptime_seconds, uptime_seconds')
+      .select('node_code, display_name, twitter_handle, is_verified, is_genesis, is_online, blocks_won, total_tusd_earned, total_uptime_seconds, uptime_seconds')
       .eq('node_code', norm)
       .maybeSingle()
     setBusy(false)
@@ -67,7 +67,7 @@ export default function MyNodePage() {
           <div aria-hidden style={{ height: 190, background: C.card, border: `1px solid ${C.border}`, borderRadius: 14 }} />
         ) : node ? (
           <NodeCard node={node} side={
-            <button type="button" onClick={change} style={{ background: 'none', border: 0, padding: '4px 0', color: C.muted, fontFamily: 'inherit', fontSize: 13, whiteSpace: 'nowrap', cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: 3 }}>Change node</button>
+            <button type="button" onClick={change} style={{ background: 'none', border: 0, padding: '2px 0', color: C.muted, fontFamily: 'inherit', fontSize: 13, whiteSpace: 'nowrap', cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: 3 }}>Change node</button>
           }>
             <div className="tn-pair" style={{ marginTop: 14 }}>
               <button type="button" onClick={customize} aria-expanded={steps} className="tc-btn tc-btn--ghost">Customize</button>
