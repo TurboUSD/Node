@@ -8,3 +8,7 @@ body {
 }
 /* the pages' own buttons and links, not the shared header and footer */
 button, a { transition: opacity .15s; }
+
+/* two buttons side by side, the same width, on any screen */
+.tn-pair { display: flex; gap: 10px; }
+.tn-pair > .tc-btn { flex: 1 1 0; min-width: 0; padding-inline: 0.6rem; white-space: nowrap; }

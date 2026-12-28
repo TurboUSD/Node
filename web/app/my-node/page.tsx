@@ -1,81 +1,94 @@
 'use client'
 
-// app/my-node/page.tsx — "My Node" entry point. The header link lands here.
-// The visitor types their node code; we remember it on this device (localStorage)
-// and open /node/<code>. Below the input, an explanation of how to get the
-// owner-edit link (scan the QR from the device's Settings footer button).
+// app/my-node/page.tsx — "My Node". One card that changes: first it asks for the node's code; once it
+// has it (kept in this browser) it is the node itself, with its settings and its public profile a tap away.
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { supabase } from '@/lib/supabase'
+import NodeCard, { QrSteps, keepToken, savedToken, type CardNode } from '@/components/NodeCard'
 
-const C = {
-  bg: '#000000', card: '#111413', border: 'rgba(255,255,255,0.14)',
-  text: '#f5f5f5', muted: '#8a8a8a', green: '#43e397',
-}
+const C = { bg: '#000000', card: '#111413', surface: '#191d1b', border: 'rgba(255,255,255,0.14)', text: '#f5f5f5', soft: '#c5c5c5', muted: '#8a8a8a', red: '#ff6b6b' }
+const SAVED = 'turbousd_node_code'
 
 export default function MyNodePage() {
   const router = useRouter()
-  const [saved, setSaved] = useState<string | null>(null)
+  const [ready, setReady] = useState(false)   // what this browser remembers has been read
+  const [node, setNode] = useState<CardNode | null>(null)
   const [code, setCode] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [steps, setSteps] = useState(false)   // how to get to the settings, asked for without the device's token
 
-  useEffect(() => { setSaved(localStorage.getItem('turbousd_node_code')) }, [])
-
-  function open(raw: string) {
-    const norm = raw.trim().toUpperCase()
+  const load = useCallback(async (raw: string) => {
+    const norm = raw.trim().toUpperCase().replace(/^#/, '')
     if (!norm) return
-    localStorage.setItem('turbousd_node_code', norm)
-    router.push(`/node/${norm}`)
+    setBusy(true); setError(null)
+    const { data, error: failed } = await supabase
+      .from('public_node_directory')
+      .select('node_code, display_name, is_verified, is_genesis, is_online, blocks_won, total_tusd_earned, total_uptime_seconds, uptime_seconds')
+      .eq('node_code', norm)
+      .maybeSingle()
+    setBusy(false)
+    if (data) {
+      try { localStorage.setItem(SAVED, norm) } catch { /* private mode */ }
+      setNode(data as CardNode); setCode(''); setSteps(false)
+    } else {
+      setCode(norm)
+      setError(failed ? 'The network is not answering. Try again in a minute.' : 'No node has that code.')
+    }
+  }, [])
+
+  useEffect(() => {
+    let saved = ''
+    try { saved = localStorage.getItem(SAVED) ?? '' } catch { /* private mode */ }
+    if (saved) load(saved).finally(() => setReady(true))
+    else setReady(true)
+  }, [load])
+
+  function change() {
+    if (node) keepToken(node.node_code, null)
+    try { localStorage.removeItem(SAVED) } catch { /* private mode */ }
+    setNode(null); setSteps(false); setError(null)
+  }
+
+  function customize() {
+    if (!node) return
+    if (savedToken(node.node_code)) router.push(`/setup/${node.node_code}`)
+    else setSteps(v => !v)
   }
 
   return (
     <main style={{ minHeight: '70vh', background: C.bg, color: C.text, fontFamily: 'var(--tc-sans)' }}>
-      <div style={{ maxWidth: 560, margin: '0 auto', padding: '40px 16px 80px' }}>
-        <h1 className="tc-display" style={{ fontSize: 32, lineHeight: 1.06, margin: '0 0 12px' }}>My node</h1>
-        <p style={{ color: '#c5c5c5', fontSize: 15, margin: '0 0 24px', lineHeight: 1.6 }}>
-          Enter your node code to open its profile. We&apos;ll remember it on this device, so &quot;My Node&quot; always brings you straight back here.
-        </p>
+      <div style={{ maxWidth: 560, margin: '0 auto', padding: '32px 16px 80px' }}>
+        <h1 className="tc-display" style={{ fontSize: 30, lineHeight: 1.06, margin: '0 0 18px' }}>My node</h1>
 
-        {saved && (
-          <div style={{
-            background: C.card, border: `1px solid ${C.border}`, borderRadius: 14, padding: 16,
-            marginBottom: 20, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
-          }}>
-            <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: 12.5, color: C.muted }}>Saved on this device</div>
-              <div style={{ fontSize: 18, fontWeight: 'bold' }}>{saved}</div>
+        {!ready ? (
+          <div aria-hidden style={{ height: 190, background: C.card, border: `1px solid ${C.border}`, borderRadius: 14 }} />
+        ) : node ? (
+          <NodeCard node={node} side={
+            <button type="button" onClick={change} style={{ background: 'none', border: 0, padding: '4px 0', color: C.muted, fontFamily: 'inherit', fontSize: 13, whiteSpace: 'nowrap', cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: 3 }}>Change node</button>
+          }>
+            <div className="tn-pair" style={{ marginTop: 14 }}>
+              <button type="button" onClick={customize} aria-expanded={steps} className="tc-btn tc-btn--ghost">Customize</button>
+              <a href={`/node/${node.node_code}`} className="tc-btn tc-btn--primary">View profile</a>
             </div>
-            <a href={`/node/${saved}`} className="tc-btn tc-btn--primary tc-btn--sm">View</a>
-          </div>
+            {steps && (
+              <div style={{ marginTop: 14, paddingTop: 14, borderTop: `1px solid ${C.border}` }}><QrSteps /></div>
+            )}
+          </NodeCard>
+        ) : (
+          <form onSubmit={e => { e.preventDefault(); load(code) }} style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 14, padding: 16 }}>
+            <label htmlFor="node-code" style={{ display: 'block', fontSize: 14, color: C.soft, marginBottom: 10 }}>The 4 characters shown on your device.</label>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <input id="node-code" value={code} onChange={e => { setCode(e.target.value); setError(null) }}
+                placeholder="9B17" autoCapitalize="characters" autoCorrect="off" autoComplete="off" spellCheck={false} maxLength={8}
+                style={{ flex: 1, minWidth: 0, background: C.surface, border: `1px solid ${error ? C.red : C.border}`, borderRadius: 8, padding: '11px 14px', color: C.text, fontSize: 16, outline: 'none', textTransform: 'uppercase', fontFamily: 'inherit' }} />
+              <button type="submit" disabled={busy || !code.trim()} className="tc-btn tc-btn--primary" style={{ flexShrink: 0 }}>Open</button>
+            </div>
+            {error && <p role="alert" style={{ margin: '10px 0 0', fontSize: 13, color: C.red }}>{error}</p>}
+          </form>
         )}
-
-        <form onSubmit={e => { e.preventDefault(); open(code) }} style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
-          <input
-            value={code}
-            onChange={e => setCode(e.target.value)}
-            placeholder="Node code (e.g. 9B17)"
-            autoCapitalize="characters"
-            autoCorrect="off"
-            spellCheck={false}
-            style={{
-              flex: 1, minWidth: 0, background: C.card, border: `1px solid ${C.border}`, borderRadius: 8,
-              padding: '11px 14px', color: C.text, fontSize: 15, outline: 'none', textTransform: code ? 'uppercase' : 'none', fontFamily: 'inherit',
-            }}
-          />
-          <button type="submit" className={`tc-btn ${saved ? 'tc-btn--ghost' : 'tc-btn--primary'}`} style={{ flexShrink: 0 }}>
-            {saved ? 'Change' : 'Open'}
-          </button>
-        </form>
-        <p style={{ color: C.muted, fontSize: 13, margin: '0 0 28px', lineHeight: 1.5 }}>
-          Your node code is the 4-character ID shown on the device and next to your node name across the network.
-        </p>
-
-        {/* Owner-edit (QR) explanation */}
-        <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 14, padding: '16px 18px' }}>
-          <div style={{ fontSize: 16, fontWeight: 600, marginBottom: 8 }}>Want to edit your node&apos;s settings?</div>
-          <p style={{ color: '#c5c5c5', fontSize: 14, lineHeight: 1.65, margin: 0 }}>
-            Editing your node (name, bio, tickers, NFTs, alarm…) needs an <strong style={{ color: C.text }}>owner access token</strong> that only the device can hand out. On your device, open <strong style={{ color: C.text }}>Settings</strong> (tap the QR icon in the footer) and <strong style={{ color: C.text }}>scan the QR code</strong>. It opens the setup page with the right token. You can also type the exact URL shown right below the QR.
-          </p>
-        </div>
       </div>
     </main>
   )

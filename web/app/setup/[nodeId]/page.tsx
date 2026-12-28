@@ -13,7 +13,7 @@
 
 import React, { useEffect, useRef, useState } from 'react'
 import { supabase, callFunction, FUNCTIONS_BASE_URL, SUPABASE_KEY } from '@/lib/supabase'
-import { InfoModal } from '@/components/NodeBadges'
+import NodeCard, { QrSteps, keepToken, savedToken, type CardNode } from '@/components/NodeCard'
 import TickerBoard from './TickerBoard'
 
 // ── Brand tokens (mirrors treasury.turbousd.com dark theme) ──────────────────
@@ -87,31 +87,6 @@ interface NodeConfig {
   firmware_version?:      string | null
 }
 
-interface NodeStats {
-  uptime_pct:    number
-  total_uptime_seconds: number | null
-  uptime_seconds: number | null
-  blocks_won:    number
-  windows_online: number
-  total_tusd_earned: number
-}
-
-// Verification steps — SAME text the device shows in its "Verified badge" popup.
-const VERIFY_STEPS =
-  'To get verified:\n' +
-  '1. Post a video on X showing this node running, tagging @turbousd\n' +
-  '2. Write your node name on paper, show it matches your screen\n' +
-  '3. Include the wallet holding your ₸USD\n' +
-  '4. We manually review and whitelist your node'
-
-function fmtUptime(secs: number): string {
-  if (secs <= 0) return '—'
-  if (secs < 60)    return `${secs}s`
-  if (secs < 3600)  return `${Math.floor(secs / 60)}m`
-  if (secs < 86400) return `${Math.floor(secs / 3600)}h ${Math.floor((secs % 3600) / 60)}m`
-  return `${Math.floor(secs / 86400)}d ${Math.floor((secs % 86400) / 3600)}h`
-}
-
 // (Country list removed: location is IP-derived + anonymized, never user-set.)
 
 // ── ENS resolution ────────────────────────────────────────────────────────────
@@ -132,7 +107,7 @@ async function resolveEns(name: string): Promise<string | null> {
 export default function NodeSetupPage({ params }: { params: { nodeId: string } }) {
   const nodeCode = params.nodeId.toUpperCase()
   const [node,        setNode]        = useState<NodeConfig | null>(null)
-  const [stats,       setStats]       = useState<NodeStats | null>(null)
+  const [stats,       setStats]       = useState<CardNode | null>(null)
   const [loading,     setLoading]     = useState(true)
   const [accessDenied, setAccessDenied] = useState(false)
   // Per-device owner secret from the QR on the device's Settings popup
@@ -159,24 +134,27 @@ export default function NodeSetupPage({ params }: { params: { nodeId: string } }
     // in the device's Settings). This also stops "column … does not exist"
     // schema drift from masquerading as "no node found", the function
     // selects * server-side.
-    setupTokenRef.current = new URLSearchParams(window.location.search).get('t') ?? ''
+    setupTokenRef.current = new URLSearchParams(window.location.search).get('t') || savedToken(nodeCode)
     callFunction<{ node: NodeConfig }>('get-node-setup', {
       node_code:   nodeCode,
       setup_token: setupTokenRef.current,
     })
-      .then(({ node }) => setNode(node))
+      .then(({ node }) => {
+        setNode(node)
+        if (setupTokenRef.current) keepToken(nodeCode, setupTokenRef.current)   // the next visit needs no QR
+      })
       .catch((err: Error) => {
-        if (err.message === 'invalid_token') setAccessDenied(true)
+        if (err.message === 'invalid_token') { setAccessDenied(true); keepToken(nodeCode, null) }
       })
       .finally(() => setLoading(false))
     // Fetch stats from the directory view (includes uptime_pct)
     supabase
       .from('public_node_directory')
-      .select('uptime_pct, total_uptime_seconds, uptime_seconds, blocks_won, windows_online, total_tusd_earned')
+      .select('node_code, display_name, is_verified, is_genesis, is_online, blocks_won, total_tusd_earned, total_uptime_seconds, uptime_seconds')
       .eq('node_code', nodeCode)
       .maybeSingle()
       .then(({ data }) => {
-        if (data) setStats(data as NodeStats)
+        if (data) setStats(data as CardNode)
       })
   }, [nodeCode])
 
@@ -262,8 +240,7 @@ export default function NodeSetupPage({ params }: { params: { nodeId: string } }
     }
   }, [node])
 
-  async function handleSave(e: React.FormEvent) {
-    e.preventDefault()
+  async function handleSave() {
     if (!node) return
     setSaving(true)
     setSaveMsg(null)
@@ -322,7 +299,7 @@ export default function NodeSetupPage({ params }: { params: { nodeId: string } }
         ticker_stats_symbol:   node.ticker_stats_symbol ?? undefined,
         home_bg_url:           node.home_bg_url ?? '',
       })
-      setSaveMsg({ text: 'Saved. Your device will pick up changes on its next check-in.', ok: true })
+      setSaveMsg({ text: 'Saved. Your device updates in a moment.', ok: true })
     } catch (err) {
       setSaveMsg({ text: err instanceof Error ? err.message : 'Something went wrong.', ok: false })
     } finally {
@@ -340,7 +317,7 @@ export default function NodeSetupPage({ params }: { params: { nodeId: string } }
         tweet_url:  tweetUrl,
         wallet_address: node?.wallet_address ?? '',
       })
-      setVerifyMsg({ text: 'Submitted! We review manually, usually within a couple of days.', ok: true })
+      setVerifyMsg({ text: 'Sent. We review it by hand, usually within a couple of days.', ok: true })
     } catch (err) {
       setVerifyMsg({ text: err instanceof Error ? err.message : 'Something went wrong.', ok: false })
     } finally {
@@ -349,67 +326,73 @@ export default function NodeSetupPage({ params }: { params: { nodeId: string } }
   }
 
   if (loading)      return <Centered>Loading node {nodeCode}…</Centered>
-  if (accessDenied) return <AccessDenied nodeCode={nodeCode} />
-  if (!node)        return <NotFound nodeCode={nodeCode} />
+  if (accessDenied) return <Closed nodeCode={nodeCode} />
+  if (!node)        return <Closed nodeCode={nodeCode} missing />
 
   return (
-    <div style={s.root}>
-      <Header nodeCode={node.node_code} isVerified={node.is_verified} isGenesis={node.is_genesis} stats={stats} />
-
+    <div style={s.root} className="tn-set">
+      <style>{CSS}</style>
       <div style={s.content}>
-        <form onSubmit={handleSave}>
+        <NodeCard
+          node={stats
+            ? { ...stats, display_name: node.display_name, is_verified: node.is_verified }
+            : { node_code: node.node_code, display_name: node.display_name, is_verified: node.is_verified, is_genesis: node.is_genesis, blocks_won: 0, total_tusd_earned: 0, total_uptime_seconds: 0, uptime_seconds: 0 }}
+          side={<a href={`/node/${node.node_code}`} style={{ color: C.green, fontSize: 13, whiteSpace: 'nowrap', padding: '4px 0', textDecoration: 'none' }}>View profile</a>}
+        />
 
-          {/* ── Profile ── */}
-          <Section title="Profile" accent={C.green}>
-            {!node.is_verified && <VerifyRewardsBanner />}
-            <Field label="Node name" hint="Shown on your device and the public network page. Max 24 chars.">
-              <input style={s.input} maxLength={24} placeholder="e.g. Satoshi's Garage"
+        <div style={{ marginTop: 16 }}>
+          <Section title="Profile" open>
+            <Field label="Node name">
+              <input style={s.input} maxLength={24} placeholder="Satoshi's Garage"
                 value={node.display_name ?? ''}
                 onChange={e => setNode({ ...node, display_name: e.target.value })}
               />
             </Field>
-            <Field label="Bio" hint="A short description shown publicly. Max 160 chars.">
-              <textarea style={{ ...s.input, height: 72, resize: 'vertical' }} maxLength={160}
+            <Field label="Bio">
+              <textarea style={{ ...s.input, height: 84, resize: 'vertical' }} maxLength={160}
                 value={node.bio ?? ''}
                 onChange={e => setNode({ ...node, bio: e.target.value })}
               />
             </Field>
-            {/* Location is NOT editable: it's derived from the node's IP and
-                anonymized to ~300 km before it's ever stored, so there is no
-                country/city field to set. The map/cards show that coarse value. */}
-            {/* Communities ("projects") the node is part of. Self-saving —
-                each add/remove/★ hits its own Edge Function immediately, the
-                main Save button is not involved. */}
-            <ProjectsEditor nodeCode={nodeCode} />
-          </Section>
-
-          {/* ── Rewards ── */}
-          <Section title="Rewards & Identity" accent={C.green}>
-            <Field
-              label="Wallet address"
-              hint="EVM address (0x…) on Base network where your ₸USD mining rewards will be sent. Required for payouts."
-            >
-              <input style={s.input} placeholder="0x…" maxLength={42}
-                value={node.wallet_address ?? ''}
-                onChange={e => setNode({ ...node, wallet_address: e.target.value })}
-              />
-            </Field>
-            <Field
-              label="X / Twitter handle"
-              hint="Without the @, used for reward notifications and the verified badge."
-            >
+            {/* Location is NOT editable: it's derived from the node's IP and anonymized before it's stored. */}
+            <Field label="X handle">
               <div style={{ position: 'relative' }}>
                 <span style={s.atSign}>@</span>
-                <input style={{ ...s.input, paddingLeft: 28 }} placeholder="yourhandle" maxLength={50}
+                <input style={{ ...s.input, paddingLeft: 30 }} placeholder="yourhandle" maxLength={50}
                   value={node.twitter_handle ?? ''}
                   onChange={e => setNode({ ...node, twitter_handle: e.target.value.replace(/^@/, '') })}
                 />
               </div>
             </Field>
+            <Field label="Rewards wallet" hint="On Base. What your node mines is paid here.">
+              <input style={s.input} placeholder="0x…" maxLength={42} autoComplete="off" spellCheck={false}
+                value={node.wallet_address ?? ''}
+                onChange={e => setNode({ ...node, wallet_address: e.target.value })}
+              />
+            </Field>
           </Section>
 
-          {/* ── Alarm ── */}
-          <Section title="Alarm" accent={C.yellow}>
+          {!node.is_verified && (
+            <Section title="Get verified" note="To be paid">
+              <ol style={s.steps}>
+                <li>Save your rewards wallet above.</li>
+                <li>Post a video on X with your node running, its name on paper beside the screen, and your wallet. Tag @turbousd.</li>
+                <li>Paste the link here. We review it by hand.</li>
+              </ol>
+              <form onSubmit={handleVerifySubmit} style={{ display: 'flex', gap: 8, marginTop: 14 }}>
+                <input style={{ ...s.input, flex: 1, minWidth: 0 }} placeholder="https://x.com/…" value={tweetUrl} onChange={e => setTweetUrl(e.target.value)} />
+                <button type="submit" disabled={verifyBusy || !tweetUrl.trim()} className="tc-btn tc-btn--primary tc-btn--sm" style={{ flexShrink: 0 }}>Send</button>
+              </form>
+              {verifyMsg && <p style={{ ...s.msg, color: verifyMsg.ok ? C.green : C.red }}>{verifyMsg.text}</p>}
+            </Section>
+          )}
+
+          {/* Saves on its own: each add, remove or star goes to its own Edge Function. */}
+          <Section title="Communities">
+            <ProjectsEditor nodeCode={nodeCode} />
+          </Section>
+
+          <Section title="Alarm" note={node.alarm_enabled ? `${String(node.alarm_hour).padStart(2, '0')}:${String(node.alarm_minute).padStart(2, '0')}` : 'Off'}>
             <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
               <input type="time" style={{ ...s.input, width: 'auto', flex: 1 }}
                 value={`${String(node.alarm_hour).padStart(2, '0')}:${String(node.alarm_minute).padStart(2, '0')}`}
@@ -418,81 +401,47 @@ export default function NodeSetupPage({ params }: { params: { nodeId: string } }
                   setNode({ ...node, alarm_hour: h, alarm_minute: m })
                 }}
               />
-              <label style={s.checkboxLabel}>
-                <input type="checkbox" checked={node.alarm_enabled}
-                  onChange={e => setNode({ ...node, alarm_enabled: e.target.checked })}
-                  style={{ accentColor: C.green }}
-                />
-                Enabled
-              </label>
+              <Switch label="Alarm" on={node.alarm_enabled} onChange={v => setNode({ ...node, alarm_enabled: v })} />
             </div>
             {/* Volume slider */}
             <div style={{ marginTop: 14 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
                 <span style={{ fontSize: 13, color: C.muted }}>Volume</span>
                 <span style={{ fontSize: 13, color: C.text, fontWeight: 600 }}>
-                  {['', '🔈 Whisper', '🔉 Soft', '🔉 Medium', '🔊 Loud', '🔊 Max'][(node.alarm_volume ?? 2)]}
+                  {['', 'Whisper', 'Soft', 'Medium', 'Loud', 'Max'][(node.alarm_volume ?? 2)]}
                 </span>
               </div>
               <input
                 type="range" min={1} max={5} step={1}
                 value={node.alarm_volume ?? 2}
                 onChange={e => setNode({ ...node, alarm_volume: Number(e.target.value) })}
-                style={{ width: '100%', accentColor: C.yellow, cursor: 'pointer' }}
+                style={{ width: '100%', accentColor: C.green, cursor: 'pointer' }}
               />
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 2 }}>
-                {['1', '2', '3', '4', '5'].map(n => (
-                  <span key={n} style={{ fontSize: 11, color: C.muted, width: 20, textAlign: 'center' }}>{n}</span>
-                ))}
-              </div>
             </div>
+          
           </Section>
 
-          {/* ── Display preferences ── */}
-          <Section title="Display preferences" accent={C.yellow}>
+          <Section title="Display">
             {/* Brightness slider */}
             <div style={{ marginBottom: 18 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
                 <span style={{ fontSize: 13, color: C.muted }}>Brightness</span>
                 <span style={{ fontSize: 13, color: C.text, fontWeight: 600 }}>
-                  {['', '🌑 Dim', '🌒 Low', '🌓 Medium', '🌔 High', '🌕 Full'][(node.screen_brightness ?? 5)]}
+                  {['', 'Dim', 'Low', 'Medium', 'High', 'Full'][(node.screen_brightness ?? 5)]}
                 </span>
               </div>
               <input
                 type="range" min={1} max={5} step={1}
                 value={node.screen_brightness ?? 5}
                 onChange={e => setNode({ ...node, screen_brightness: Number(e.target.value) })}
-                style={{ width: '100%', accentColor: C.yellow, cursor: 'pointer' }}
+                style={{ width: '100%', accentColor: C.green, cursor: 'pointer' }}
               />
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 2 }}>
-                {['1', '2', '3', '4', '5'].map(n => (
-                  <span key={n} style={{ fontSize: 11, color: C.muted, width: 20, textAlign: 'center' }}>{n}</span>
-                ))}
-              </div>
             </div>
 
             {/* Always-on toggle */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 0', borderTop: `1px solid ${C.border}` }}>
               <span style={{ fontSize: 14, color: C.text }}>Always on</span>
-              <label style={{ position: 'relative', display: 'inline-block', width: 44, height: 24, cursor: 'pointer' }}>
-                <input
-                  type="checkbox"
-                  checked={node.screen_always_on ?? true}
-                  onChange={e => setNode({ ...node, screen_always_on: e.target.checked })}
-                  style={{ opacity: 0, width: 0, height: 0 }}
-                />
-                <span style={{
-                  position: 'absolute', inset: 0, borderRadius: 12,
-                  background: (node.screen_always_on ?? true) ? C.green : C.border,
-                  transition: 'background 0.2s',
-                }}>
-                  <span style={{
-                    position: 'absolute', top: 3, width: 18, height: 18, borderRadius: '50%', background: '#fff',
-                    left: (node.screen_always_on ?? true) ? 23 : 3,
-                    transition: 'left 0.2s',
-                  }} />
-                </span>
-              </label>
+              <Switch label="Always on" on={node.screen_always_on ?? true} onChange={v => setNode({ ...node, screen_always_on: v })} />
             </div>
 
             {/* Turn off after, only visible when always-on is OFF */}
@@ -507,7 +456,7 @@ export default function NodeSetupPage({ params }: { params: { nodeId: string } }
                       onClick={() => setNode({ ...node, screen_timeout_mins: mins })}
                       style={{
                         padding: '4px 10px', borderRadius: 6, fontSize: 13, cursor: 'pointer', border: 'none',
-                        background: (node.screen_timeout_mins ?? 10) === mins ? C.yellow : C.card,
+                        background: (node.screen_timeout_mins ?? 10) === mins ? C.green : C.surface,
                         color:      (node.screen_timeout_mins ?? 10) === mins ? '#000'    : C.muted,
                         fontWeight: (node.screen_timeout_mins ?? 10) === mins ? 700       : 400,
                       }}
@@ -522,25 +471,7 @@ export default function NodeSetupPage({ params }: { params: { nodeId: string } }
             {/* Auto rotate screens (carousel) */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 0', borderTop: `1px solid ${C.border}` }}>
               <span style={{ fontSize: 14, color: C.text }}>Auto rotate screens</span>
-              <label style={{ position: 'relative', display: 'inline-block', width: 44, height: 24, cursor: 'pointer' }}>
-                <input
-                  type="checkbox"
-                  checked={node.screen_carousel ?? false}
-                  onChange={e => setNode({ ...node, screen_carousel: e.target.checked })}
-                  style={{ opacity: 0, width: 0, height: 0 }}
-                />
-                <span style={{
-                  position: 'absolute', inset: 0, borderRadius: 12,
-                  background: (node.screen_carousel ?? false) ? C.green : C.border,
-                  transition: 'background 0.2s',
-                }}>
-                  <span style={{
-                    position: 'absolute', top: 3, width: 18, height: 18, borderRadius: '50%', background: '#fff',
-                    left: (node.screen_carousel ?? false) ? 23 : 3,
-                    transition: 'left 0.2s',
-                  }} />
-                </span>
-              </label>
+              <Switch label="Auto rotate screens" on={node.screen_carousel ?? false} onChange={v => setNode({ ...node, screen_carousel: v })} />
             </div>
 
             {/* Seconds per screen, only visible when auto-rotate is ON */}
@@ -555,7 +486,7 @@ export default function NodeSetupPage({ params }: { params: { nodeId: string } }
                       onClick={() => setNode({ ...node, screen_carousel_secs: secs })}
                       style={{
                         padding: '4px 10px', borderRadius: 6, fontSize: 13, cursor: 'pointer', border: 'none',
-                        background: (node.screen_carousel_secs ?? 10) === secs ? C.yellow : C.card,
+                        background: (node.screen_carousel_secs ?? 10) === secs ? C.green : C.surface,
                         color:      (node.screen_carousel_secs ?? 10) === secs ? '#000'    : C.muted,
                         fontWeight: (node.screen_carousel_secs ?? 10) === secs ? 700       : 400,
                       }}
@@ -567,13 +498,6 @@ export default function NodeSetupPage({ params }: { params: { nodeId: string } }
               </div>
             )}
 
-{/* Temperature (°C/°F) toggle hidden: the base SenseCAP D1 ships without
-                an ambient sensor, so this setting currently does nothing. Restore when
-                a Grove AHT20 becomes part of the kit.
-                        <ToggleRow label="Temperature" value={node.temp_unit}
-              options={[['C', '°C'], ['F', '°F']]}
-              onChange={v => setNode({ ...node, temp_unit: v as 'C' | 'F' })}
-            /> */}
             <ToggleRow label="Date format" value={node.date_format}
               options={[['DD/MM', 'DD/MM'], ['MM/DD', 'MM/DD']]}
               onChange={v => setNode({ ...node, date_format: v as 'DD/MM' | 'MM/DD' })}
@@ -586,7 +510,7 @@ export default function NodeSetupPage({ params }: { params: { nodeId: string } }
             {/* Home screen background image */}
             <div style={{ paddingTop: 10, borderTop: `1px solid ${C.border}`, marginTop: 6 }}>
               <Field label="Home background image"
-                hint="Paste an image URL (a square 1:1 image looks best). The clock, date and alarm get a soft shadow behind them so they stay readable. Leave empty for a plain black background.">
+                hint="A link to a square image. Leave it empty for black.">
                 <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
                   <input style={{ ...s.input, flex: 1 }} placeholder="https://…/image.png" maxLength={400}
                     value={node.home_bg_url ?? ''}
@@ -600,16 +524,20 @@ export default function NodeSetupPage({ params }: { params: { nodeId: string } }
                 </div>
               </Field>
             </div>
+          
           </Section>
 
-          {/* ── Ticker Stats screen ── */}
-          <Section title="Ticker Stats Screen" accent={C.yellow}>
-            <p style={s.bodyText}>
-              The second screen shows detailed stats for a single token. ₸USD is the
-              default; pick any other token below and the device shows its price,
-              market cap, volume and liquidity (custom tokens like DRB show tailored
-              fields). You can also change this from the device itself.
-            </p>
+          <Section title="Screens">
+          <ScreenOrderSection
+            value={node.screen_order ?? null}
+            hidden={node.screen_hidden ?? ''}
+            onChange={order => setNode({ ...node, screen_order: order })}
+            onHiddenChange={h => setNode({ ...node, screen_hidden: h })}
+          />
+          </Section>
+
+          <Section title="Main token" note={(node.ticker_stats_symbol ?? TUSD_STATS.symbol).replace(/^TUSD$/, '₸USD')}>
+            <p style={{ ...s.hint, margin: '0 0 12px' }}>The one with a screen of its own.</p>
             <TickerStatsSelector
               pool={node.ticker_stats_pool     ?? TUSD_STATS.pool}
               chain={node.ticker_stats_chain   ?? TUSD_STATS.chain}
@@ -618,17 +546,24 @@ export default function NodeSetupPage({ params }: { params: { nodeId: string } }
             />
           </Section>
 
-          {/* ── NFT Gallery ── */}
-        <Section title="NFT Gallery" accent={C.blue}>
-          <p style={s.bodyText}>
-            Your device auto-detects NFTs from a wallet, and you can add hand-picked NFTs
-            (or Bitcoin Ordinals) on top. Manual picks are ALWAYS shown in the grid, each
-            one takes the cell of the lowest-floor wallet collection.
-            Data is fetched from OpenSea and cached 30 minutes on device.
-          </p>
+          <Section title="Tickers">
+            <ToggleRow label="Ticker columns" value={String(node.ticker_cols ?? 1)}
+              options={[['1', '1 column'], ['2', '2 columns']]}
+              onChange={v => setNode({ ...node, ticker_cols: Number(v) as 1 | 2 })}
+            />
+            <TickerBoard
+              nodeCode={nodeCode}
+              isOwner={true}
+              alerts={node.ticker_alerts ?? ''}
+              onAlertsChange={csv => setNode({ ...node, ticker_alerts: csv })}
+            />
+          </Section>
 
-          <Field label="NFT wallet address" hint="EVM address (0x…) or ENS name (yourname.eth, resolved automatically). Can differ from your reward wallet. Spam NFTs (floor price = 0) are filtered automatically.">
-            <input style={s.input} placeholder="0x… or yourname.eth (defaults to reward wallet if empty)" maxLength={64}
+          <Section title="NFT gallery">
+
+
+          <Field label="NFT wallet" hint="Leave it empty to use your rewards wallet.">
+            <input style={s.input} placeholder="0x… or yourname.eth" maxLength={64}
               value={node.nft_wallet_address ?? ''}
               onChange={e => { setEnsMsg(null); setNode({ ...node, nft_wallet_address: e.target.value || null }) }}
               onBlur={async e => {
@@ -661,135 +596,39 @@ export default function NodeSetupPage({ params }: { params: { nodeId: string } }
           <NftPinlistEditor items={pinItems} onChange={setPinItems} />
 
           {/* Display settings apply to both modes */}
-          <div style={{ marginTop: 4 }}>
-            <ToggleRow label="Ticker columns" value={String(node.ticker_cols ?? 1)}
-              options={[['1', '1 column'], ['2', '2 columns']]}
-              onChange={v => setNode({ ...node, ticker_cols: Number(v) as 1 | 2 })}
-            />
+          <div style={{ marginTop: 16 }}>
             <ToggleRow label="Grid size" value={String(node.nft_grid_size ?? 9)}
               options={[['1', '1×1'], ['4', '2×2'], ['9', '3×3']]}
               onChange={v => setNode({ ...node, nft_grid_size: Number(v) as 1 | 4 | 9 })}
             />
-            <div style={{ display: 'flex', gap: 16, alignItems: 'center', marginTop: 8, marginBottom: 10, flexWrap: 'wrap' }}>
-              <label style={s.checkboxLabel}>
-                <input type="checkbox"
-                  checked={node.nft_carousel_enabled ?? true}
-                  onChange={e => setNode({ ...node, nft_carousel_enabled: e.target.checked })}
-                  style={{ accentColor: C.green }}
-                />
-                Auto-carousel (cycle NFTs per cell)
-              </label>
-              <label style={s.checkboxLabel}>
-                <input type="checkbox"
-                  checked={node.nft_show_data ?? true}
-                  onChange={e => setNode({ ...node, nft_show_data: e.target.checked })}
-                  style={{ accentColor: C.green }}
-                />
-                Show collection name &amp; floor price
-              </label>
-            </div>
-            <Field label="Slideshow interval (seconds)" hint="How long each NFT is shown before advancing. Set 0 to disable.">
+            <SwitchRow label="Rotate NFTs" on={node.nft_carousel_enabled ?? true} onChange={v => setNode({ ...node, nft_carousel_enabled: v })} />
+            <SwitchRow label="Show name and floor price" on={node.nft_show_data ?? true} onChange={v => setNode({ ...node, nft_show_data: v })} />
+            <Field label="Seconds per NFT" hint="0 keeps it still.">
               <input type="number" style={{ ...s.input, width: 100 }} min={0} max={120}
                 value={node.nft_slideshow_secs ?? 10}
                 onChange={e => setNode({ ...node, nft_slideshow_secs: Number(e.target.value) })}
               />
             </Field>
           </div>
-        </Section>
+        
+          </Section>
 
-        {/* ── Screen order ── */}
-        <Section title="Screen order" accent={C.yellow}>
-          <p style={s.bodyText}>
-            Drag to reorder the screens on your device. <strong style={{ color: C.text }}>Home</strong> is always first.
-          </p>
-          <ScreenOrderSection
-            value={node.screen_order ?? null}
-            hidden={node.screen_hidden ?? ''}
-            onChange={order => setNode({ ...node, screen_order: order })}
-            onHiddenChange={h => setNode({ ...node, screen_hidden: h })}
-          />
-        </Section>
-
-          {/* One Save button for EVERYTHING above (profile, alarm, display,
-              NFT gallery, screen order). STICKY at the viewport bottom: the
-              page grew long enough that editing near the top meant scrolling
-              forever to find Save — now it's always in reach. */}
-          <div style={{ position: 'sticky', bottom: 0, zIndex: 20, padding: '12px 0',
-                        background: 'linear-gradient(to top, #000000 75%, transparent)' }}>
-            <button type="submit" disabled={saving} className="tc-btn tc-btn--primary" style={{ width: '100%', marginTop: 4 }}>
-              {saving ? 'Saving…' : 'Save changes'}
-            </button>
-            {saveMsg && (
-              <p style={{ ...s.msg, color: saveMsg.ok ? C.green : C.red, marginBottom: 0 }}>{saveMsg.text}</p>
-            )}
-          </div>
-        </form>
-
-        {/* ── Token screener, same left-accent treatment as the other sections ── */}
-        <div style={{ ...s.section, borderLeftColor: C.green, marginTop: 36 }}>
-          <TickerBoard
-            nodeCode={nodeCode}
-            isOwner={true}
-            alerts={node.ticker_alerts ?? ''}
-            onAlertsChange={csv => setNode({ ...node, ticker_alerts: csv })}
-          />
+          <Section title="Device" note={node.firmware_version ? `v${node.firmware_version}` : undefined}>
+            <FirmwareCheck current={node.firmware_version} />
+            <ul style={{ ...s.steps, listStyle: 'none', padding: 0, marginTop: 16 }}>
+              <li><strong style={{ color: C.text }}>Top button</strong> <span>Turns the screen off and on, and silences the alarm. Press it twice on the NFT gallery for a photo frame.</span></li>
+              <li><strong style={{ color: C.text }}>Pinhole</strong> <span>Only for flashing the sensor chip.</span></li>
+            </ul>
+          </Section>
         </div>
 
-        {/* ── Verification ── */}
-        <Section title="Verified badge" accent={C.green}>
-          {node.is_verified ? (
-            <p style={{ color: C.green, fontSize: 14 }}>✓ This node is verified. Your ₸USD rewards will be paid to the configured wallet.</p>
-          ) : (
-            <>
-              <p style={s.bodyText}>
-                To get the <strong style={{ color: C.green }}>✓</strong> badge and start receiving rewards:
-                post a short video on X tagging <strong style={{ color: C.green }}>@turbousd</strong> showing
-                your device screen with your node name, then submit the X link below.
-                Make sure your wallet address is saved first.
-              </p>
-              <form onSubmit={handleVerifySubmit}>
-                <Field label="X post URL">
-                  <input style={s.input} placeholder="https://x.com/yourhandle/status/…"
-                    value={tweetUrl}
-                    onChange={e => setTweetUrl(e.target.value)}
-                  />
-                </Field>
-                <button type="submit" disabled={verifyBusy} className="tc-btn tc-btn--ghost" style={{ width: '100%', marginTop: 4 }}>
-                  {verifyBusy ? 'Submitting…' : 'Submit for review'}
-                </button>
-                {verifyMsg && (
-                  <p style={{ ...s.msg, color: verifyMsg.ok ? C.green : C.red }}>{verifyMsg.text}</p>
-                )}
-              </form>
-            </>
-          )}
-        </Section>
-
-        {/* ── Device buttons (info) ── */}
-        <Section title="Device buttons" accent={C.muted}>
-          <p style={s.bodyText}>
-            Your SenseCAP D1 has two buttons:
-          </p>
-          <ul style={{ margin: '8px 0 0', paddingLeft: 18, fontSize: 14, color: C.muted, lineHeight: 1.6 }}>
-            <li>
-              <strong style={{ color: C.text }}>Top button</strong>: tap to turn the screen off/on
-              (the node keeps mining in the background), or to silence a ringing alarm.{' '}
-              <strong style={{ color: C.text }}>Double-tap</strong> on the NFT gallery to enter fullscreen
-              &quot;photo frame&quot; mode (double-tap again to exit). It{' '}
-              <strong style={{ color: C.text }}>won&apos;t</strong> erase your firmware, there&apos;s
-              no reset shortcut, on purpose.
-            </li>
-            <li style={{ marginTop: 4 }}>
-              <strong style={{ color: C.text }}>Bottom pinhole</strong> (next to USB-C), only used when
-              re-flashing the sensor chip; you press it with a paperclip during setup.
-            </li>
-          </ul>
-        </Section>
-
-        {/* ── Firmware & updates (always last) ── */}
-        <Section title="Firmware & updates" accent={C.muted}>
-          <FirmwareCheck current={node.firmware_version} />
-        </Section>
+        {/* One Save for everything above, always in reach. */}
+        <div style={{ position: 'sticky', bottom: 0, zIndex: 20, padding: '14px 0 max(14px, env(safe-area-inset-bottom))', background: 'linear-gradient(to top, #000000 78%, transparent)' }}>
+          {saveMsg && <p role="status" style={{ ...s.msg, textAlign: 'center', color: saveMsg.ok ? C.green : C.red, margin: '0 0 8px' }}>{saveMsg.text}</p>}
+          <button type="button" onClick={handleSave} disabled={saving} className="tc-btn tc-btn--primary" style={{ width: '100%' }}>
+            {saving ? 'Saving…' : 'Save changes'}
+          </button>
+        </div>
       </div>
     </div>
   )
@@ -818,10 +657,10 @@ function FirmwareCheck({ current }: { current?: string | null }) {
       if (!res.ok || !latest) throw new Error(j?.error ?? 'Could not fetch the latest firmware info.')
       const cur = current && current !== 'unknown' ? current : null
       if (cur && cur === latest) {
-        setMsg({ text: `You're on the latest firmware (v${latest}).`, ok: true })
+        setMsg({ text: `Up to date (v${latest}).`, ok: true })
       } else {
         setMsg({
-          text: `Update available: v${latest}${cur ? ` (your node reports v${cur})` : ''}. On the device, open Settings (gear icon) and tap "Check for updates" to install it over WiFi.`,
+          text: `Update available: v${latest}. Install it on the device: Settings, Check for updates.`,
           ok: false,
         })
         // Show the changelog for the new version when the release carries one.
@@ -832,24 +671,12 @@ function FirmwareCheck({ current }: { current?: string | null }) {
     } finally { setBusy(false) }
   }
   return (
-    <div style={{ marginTop: 14 }}>
-      <p style={{ margin: '0 0 8px', fontSize: 13, color: C.muted }}>
-        Firmware: <strong style={{ color: C.text }}>ESP32 v{current || 'unknown'}</strong> &middot; RP2040 v0.1.0.
-        The ESP32 image updates over the air.
-      </p>
-      <p style={{ margin: '0 0 10px', fontSize: 12, color: C.muted, lineHeight: 1.5 }}>
-        You can also update straight from the node: on the device open{' '}
-        <strong style={{ color: C.text }}>Settings</strong> (the gear icon, at the very bottom) and tap{' '}
-        <strong style={{ color: C.text }}>Check for updates</strong> to install the latest over WiFi.
-      </p>
-      <button onClick={check} disabled={busy} style={{
-        padding: '8px 16px', background: '#1b2438', border: '1px solid #4a6aa8', borderRadius: 8,
-        color: '#dbe7ff', fontSize: 13, fontWeight: 600, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1,
-      }}>{busy ? 'Checking…' : 'Check for updates'}</button>
+    <div>
+      <button type="button" onClick={check} disabled={busy} className="tc-btn tc-btn--ghost tc-btn--sm">{busy ? 'Checking…' : 'Check for updates'}</button>
       {msg && <p style={{ marginTop: 8, fontSize: 13, color: msg.ok ? C.green : '#ffcf72' }}>{msg.text}</p>}
       {notes && (
         <div style={{ marginTop: 10, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 8, padding: '10px 12px' }}>
-          <div style={{ fontSize: 12, fontWeight: 700, color: C.text, marginBottom: 6, letterSpacing: 0.5 }}>WHAT&apos;S NEW</div>
+          <div style={{ fontSize: 12, fontWeight: 700, color: C.text, marginBottom: 6, letterSpacing: 0.5 }}>What&apos;s new</div>
           <pre style={{ margin: 0, whiteSpace: 'pre-wrap', fontFamily: 'inherit', fontSize: 12, color: C.muted, lineHeight: 1.6 }}>{notes}</pre>
         </div>
       )}
@@ -859,118 +686,18 @@ function FirmwareCheck({ current }: { current?: string | null }) {
 
 // ── Sub-components ────────────────────────────────────────────────────────────
 
-function Header({ nodeCode, isVerified, stats }: {
-  nodeCode:   string
-  isVerified: boolean
-  isGenesis:  boolean
-  stats:      NodeStats | null
-}) {
+/** No way in: the link has no token, or there is no such node. */
+function Closed({ nodeCode, missing }: { nodeCode: string; missing?: boolean }) {
   return (
-    <>
-      <header style={s.header}>
-        <a href="/" style={s.back}>← Network</a>
-        <span style={s.logo}>
-          {nodeCode}
-          {isVerified && <span style={s.badge}>✓</span>}
-        </span>
-        {/* Right zone mirrors the left zone's flex so the title is TRULY centered */}
-        <span style={{ flex: '1 0 0', display: 'flex', justifyContent: 'flex-end' }}>
-          <a href="/setup" style={s.setupLink}>Flash new device</a>
-        </span>
-      </header>
-      {stats && (
-        <div style={s.statsBar}>
-          <StatChip label="Uptime"   value={fmtUptime(stats.total_uptime_seconds ?? stats.uptime_seconds ?? 0)} color="#f5f5f5" />
-          <StatChip label="Earned"   value={`₸${stats.total_tusd_earned.toFixed(2)}`} color="#43e397" />
-          <StatChip label="Blocks"   value={String(stats.blocks_won)}   color="#5b8dee" />
-        </div>
-      )}
-    </>
-  )
-}
-
-// Shown until the node is verified: prompts the owner to verify to receive
-// rewards. "verified" is underlined and opens the same steps the device shows.
-function VerifyRewardsBanner() {
-  const [open, setOpen] = useState(false)
-  return (
-    <Banner color={C.yellow}>
-      Your node must be{' '}
-      <span
-        onClick={() => setOpen(true)}
-        style={{ textDecoration: 'underline', cursor: 'pointer', fontWeight: 700 }}
-      >verified</span>
-      {' '}to receive ₸USD rewards.
-      {open && <InfoModal title="Verify your node" body={VERIFY_STEPS} onClose={() => setOpen(false)} />}
-    </Banner>
-  )
-}
-
-function StatChip({ label, value, color }: { label: string; value: string; color: string }) {
-  return (
-    <div style={{ textAlign: 'center' }}>
-      <div style={{ fontSize: 15, fontWeight: 'bold', color }}>{value}</div>
-      <div style={{ fontSize: 10, color: '#8a8a8a', marginTop: 3, textTransform: 'uppercase', fontFamily: 'var(--tc-label)', letterSpacing: 0.8 }}>{label}</div>
-    </div>
-  )
-}
-
-function NotFound({ nodeCode }: { nodeCode: string }) {
-  return (
-    <div style={{ minHeight: '70vh', background: C.bg, color: C.text, fontFamily: 'var(--tc-sans)' }}>
-      <header style={s.header}>
-        <a href="/" style={s.back}>← Network</a>
-        <span style={s.logo}>TurboUSD Node {nodeCode}</span>
-        <div style={{ width: 120 }} />
-      </header>
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: 'calc(100vh - 56px)', padding: 24 }}>
-        <p style={{ color: C.muted, fontSize: 15, textAlign: 'center', marginBottom: 24, lineHeight: 1.6 }}>
-          No node found with code <strong style={{ color: C.text }}>{nodeCode}</strong>.<br />
-          Open <strong style={{ color: C.text }}>Settings</strong> on your device (tap the QR icon in the footer) and
-          scan the QR code, or type the exact URL shown right below it.
-        </p>
-        <a href="/setup" style={{
-          padding: '11px 24px', background: 'transparent', color: C.text,
-          border: '1px solid #3a3a3a', borderRadius: 8, fontWeight: 'bold',
-          fontSize: 14, textDecoration: 'none', cursor: 'pointer',
-        }}>
-          Back to setup
-        </a>
-      </div>
-    </div>
-  )
-}
-
-function AccessDenied({ nodeCode }: { nodeCode: string }) {
-  return (
-    <div style={{ minHeight: '70vh', background: C.bg, color: C.text, fontFamily: 'var(--tc-sans)' }}>
-      <header style={s.header}>
-        <a href="/" style={s.back}>← Network</a>
-        <span style={s.logo}>TurboUSD Node {nodeCode}</span>
-        <div style={{ width: 120 }} />
-      </header>
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: 'calc(100vh - 56px)', padding: 24 }}>
-        <p style={{ color: C.muted, fontSize: 15, textAlign: 'center', marginBottom: 24, lineHeight: 1.6, maxWidth: 420 }}>
-          This setup link is missing its <strong style={{ color: C.text }}>owner access token</strong>, so it can't be opened.<br /><br />
-          Only the person holding the device can edit it: open <strong style={{ color: C.text }}>Settings</strong> on
-          your device (tap the QR icon in the footer) and <strong style={{ color: C.text }}>scan the QR code</strong>,
-          it opens this page with the correct token. You can also type the exact URL shown right below the QR.
-        </p>
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
-          <a href={`/node/${nodeCode}`} style={{
-            padding: '11px 24px', background: 'transparent', color: C.text,
-            border: '1px solid #3a3a3a', borderRadius: 8, fontWeight: 'bold',
-            fontSize: 14, textDecoration: 'none', cursor: 'pointer',
-          }}>
-            View public profile
-          </a>
-          <a href="/my-node" style={{
-            padding: '11px 24px', background: 'transparent', color: C.text,
-            border: '1px solid #3a3a3a', borderRadius: 8, fontWeight: 'bold',
-            fontSize: 14, textDecoration: 'none', cursor: 'pointer',
-          }}>
-            Enter a node code
-          </a>
+    <div style={s.root}>
+      <div style={s.content}>
+        <div style={s.panel}>
+          <h1 style={{ fontSize: 19, fontWeight: 600, margin: '0 0 12px' }}>{missing ? 'No node has that code.' : 'Open it from your device'}</h1>
+          <QrSteps />
+          <div className="tn-pair" style={{ marginTop: 18 }}>
+            <a href="/my-node" className={`tc-btn ${missing ? 'tc-btn--primary' : 'tc-btn--ghost'}`}>My node</a>
+            {!missing && <a href={`/node/${nodeCode}`} className="tc-btn tc-btn--primary">View profile</a>}
+          </div>
         </div>
       </div>
     </div>
@@ -1017,12 +744,6 @@ function TickerStatsSelector({ pool, chain, symbol, onChange }: {
     setLoading(false)
   }
 
-  const btn: React.CSSProperties = {
-    padding: '8px 14px', background: 'transparent', color: C.green,
-    border: `1px solid ${C.green}`, borderRadius: 8, fontWeight: 'bold',
-    fontSize: 13, cursor: 'pointer', whiteSpace: 'nowrap',
-  }
-
   return (
     <div>
       {/* Current selection */}
@@ -1030,16 +751,16 @@ function TickerStatsSelector({ pool, chain, symbol, onChange }: {
                     background: C.surface, border: `1px solid ${C.border}`, borderRadius: 8, padding: '10px 12px' }}>
         <div style={{ minWidth: 0 }}>
           <div style={{ fontSize: 14, color: C.text, fontWeight: 700 }}>
-            {symbol || 'TUSD'}{isTusd ? '  (₸USD · default)' : ''}
+            {isTusd ? '₸USD' : symbol}
           </div>
           <div style={{ fontSize: 11, color: C.muted, marginTop: 2 }}>
             {chain} · {pool.slice(0, 6)}…{pool.slice(-4)}
           </div>
         </div>
         {!isTusd && (
-          <button type="button" style={{ ...btn, color: C.muted, borderColor: C.border }}
+          <button type="button" className="tc-btn tc-btn--ghost tc-btn--sm" style={{ flexShrink: 0 }}
             onClick={() => onChange(TUSD_STATS.pool, TUSD_STATS.chain, TUSD_STATS.symbol)}>
-            Reset to ₸USD
+            Reset
           </button>
         )}
       </div>
@@ -1048,8 +769,8 @@ function TickerStatsSelector({ pool, chain, symbol, onChange }: {
       <div style={{ display: 'flex', gap: 8 }}>
         <input style={s.input} value={query} onChange={e => setQuery(e.target.value)}
           onKeyDown={e => e.key === 'Enter' && search()}
-          placeholder="Search a token to show its stats…" />
-        <button type="button" style={btn} onClick={search} disabled={loading}>
+          placeholder="Search a token" />
+        <button type="button" className="tc-btn tc-btn--primary tc-btn--sm" style={{ flexShrink: 0 }} onClick={search} disabled={loading}>
           {loading ? '…' : 'Search'}
         </button>
       </div>
@@ -1065,7 +786,7 @@ function TickerStatsSelector({ pool, chain, symbol, onChange }: {
                   {r.symbol} · {r.chain} · Liq ${Math.round(r.liq).toLocaleString()}
                 </span>
               </div>
-              <button type="button" style={{ ...btn, padding: '6px 12px' }}
+              <button type="button" className="tc-btn tc-btn--primary tc-btn--sm" style={{ flexShrink: 0 }}
                 onClick={() => { onChange(r.pool, r.chain, r.symbol); setResults([]); setQuery('') }}>
                 Select
               </button>
@@ -1077,33 +798,56 @@ function TickerStatsSelector({ pool, chain, symbol, onChange }: {
   )
 }
 
-function Section({ title, accent, children }: { title: string; accent: string; children: React.ReactNode }) {
+/** A folded card: its name, what it is set to, and a plus that opens it. */
+function Section({ title, note, open: first = false, children }: { title: string; note?: string; open?: boolean; children: React.ReactNode }) {
+  const [open, setOpen] = useState(first)
   return (
-    <div style={{ ...s.section, borderLeftColor: accent }}>
-      <h2 style={s.sectionTitle}>{title}</h2>
-      {children}
+    <section style={{ ...s.panel, padding: 0, marginBottom: 10 }}>
+      <button type="button" onClick={() => setOpen(v => !v)} aria-expanded={open} className="tn-fold">
+        <span className="tn-fold-t">{title}</span>
+        {note && !open && <span className="tn-fold-n">{note}</span>}
+        <span className="tn-fold-x" aria-hidden />
+      </button>
+      <div hidden={!open} style={{ padding: '2px 16px 18px' }}>{children}</div>
+    </section>
+  )
+}
+
+function Switch({ label, on, onChange }: { label: string; on: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)}
+      style={{ position: 'relative', width: 44, height: 24, borderRadius: 12, border: 0, padding: 0, flexShrink: 0, cursor: 'pointer', background: on ? C.green : 'rgba(255,255,255,0.2)', transition: 'background 0.2s' }}>
+      <span style={{ position: 'absolute', top: 3, left: on ? 23 : 3, width: 18, height: 18, borderRadius: '50%', background: '#fff', transition: 'left 0.2s' }} />
+    </button>
+  )
+}
+
+function SwitchRow({ label, on, onChange }: { label: string; on: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '10px 0' }}>
+      <span style={{ fontSize: 14 }}>{label}</span>
+      <Switch label={label} on={on} onChange={onChange} />
     </div>
   )
 }
+
+const CSS = `
+.tn-set input, .tn-set textarea, .tn-set select, .tn-set button { font-family: inherit; }
+.tn-fold { display: flex; align-items: center; gap: 12px; width: 100%; padding: 15px 16px; background: none; border: 0; color: #f5f5f5; font: inherit; text-align: start; cursor: pointer; }
+.tn-fold-t { flex: 1; min-width: 0; font-size: 16px; font-weight: 600; }
+.tn-fold-n { max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: #8a8a8a; }
+.tn-fold-x { position: relative; flex: none; width: 12px; height: 12px; }
+.tn-fold-x::before, .tn-fold-x::after { content: ""; position: absolute; top: 5.25px; left: 0; width: 12px; height: 1.5px; background: #43e397; transition: transform 0.2s; }
+.tn-fold-x::after { transform: rotate(90deg); }
+.tn-fold[aria-expanded="true"] .tn-fold-x::after { transform: none; }
+`
 
 function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
-    <div style={{ marginBottom: 16, flex: 1 }}>
+    <div style={{ marginBottom: 14, flex: 1 }}>
       <label style={s.label}>{label}</label>
       {children}
       {hint && <p style={s.hint}>{hint}</p>}
-    </div>
-  )
-}
-
-function Row({ children }: { children: React.ReactNode }) {
-  return <div style={{ display: 'flex', gap: 12 }}>{children}</div>
-}
-
-function Banner({ color, children }: { color: string; children: React.ReactNode }) {
-  return (
-    <div style={{ background: `${color}12`, border: `1px solid ${color}40`, borderRadius: 8, padding: '10px 14px', fontSize: 13, color, marginBottom: 16, lineHeight: 1.6 }}>
-      {children}
     </div>
   )
 }
@@ -1113,8 +857,8 @@ function ToggleRow({ label, value, options, onChange }: {
 }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-      <span style={{ color: C.muted, fontSize: 13 }}>{label}</span>
-      <div style={{ display: 'flex', border: `1px solid ${C.green}`, borderRadius: 6, overflow: 'hidden' }}>
+      <span style={{ fontSize: 14 }}>{label}</span>
+      <div style={{ display: 'flex', flexShrink: 0, border: `1px solid ${C.green}`, borderRadius: 6, overflow: 'hidden' }}>
         {options.map(([val, lbl]) => (
           <button key={val} type="button" onClick={() => onChange(val)} style={{
             padding: '6px 14px', fontSize: 12, fontWeight: 'bold',
@@ -1178,8 +922,7 @@ function NftCollectionsBoard({ collections, order, hidden, onChange, alerts = ''
   if (!collections || collections.length === 0) {
     return (
       <p style={{ fontSize: 12, color: C.muted, margin: '10px 0' }}>
-        No collections reported yet, the device sends the detected list a few
-        minutes after it loads the gallery for the first time.
+        Your collections show up here a few minutes after the gallery first loads.
       </p>
     )
   }
@@ -1254,9 +997,7 @@ function NftCollectionsBoard({ collections, order, hidden, onChange, alerts = ''
   return (
     <div style={{ marginTop: 6, marginBottom: 12 }}>
       <p style={{ fontSize: 12, color: C.muted, marginBottom: 8 }}>
-        Collections detected in the wallet, check to show on the device, reorder
-        with the arrows. The first <strong style={{ color: C.text }}>9 checked</strong> fill
-        the grid (top-left first).
+        Choose what to show. The first 9 fill the grid.
       </p>
       {ordered.map((c, idx) => {
         const isHidden = hiddenSet.has(c.slug)
@@ -1264,27 +1005,28 @@ function NftCollectionsBoard({ collections, order, hidden, onChange, alerts = ''
         const inGrid = rank > 0 && rank <= 9
         return (
           <div key={c.slug} style={{
-            display: 'flex', alignItems: 'center', gap: 10,
+            display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px 10px',
             padding: '8px 12px', marginBottom: 5, borderRadius: 8,
-            background: C.card, border: `1px solid ${inGrid ? C.blue : C.border}`,
+            background: C.card, border: `1px solid ${inGrid ? C.green : C.border}`,
             opacity: isHidden ? 0.5 : 1,
           }}>
-            <input type="checkbox" checked={!isHidden} style={{ accentColor: C.blue, flexShrink: 0 }}
+            <input type="checkbox" checked={!isHidden} style={{ accentColor: C.green, flexShrink: 0 }}
               onChange={e => {
                 const hs = new Set(hiddenSet)
                 if (e.target.checked) hs.delete(c.slug); else hs.add(c.slug)
                 commitHidden(hs)
               }}
             />
-            <span style={{ fontSize: 11, color: inGrid ? C.blue : C.muted, width: 22, textAlign: 'center', flexShrink: 0 }}>
+            <span style={{ fontSize: 11, color: inGrid ? C.green : C.muted, width: 22, textAlign: 'center', flexShrink: 0 }}>
               {rank > 0 ? `#${rank}` : '—'}
             </span>
-            <span style={{ flex: 1, fontSize: 13, fontWeight: 600, color: C.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <span translate="no" style={{ flex: '1 1 130px', minWidth: 0, fontSize: 13, fontWeight: 600, color: C.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {c.name || c.slug}
             </span>
             <span style={{ fontSize: 12, color: C.muted, flexShrink: 0 }}>
               {c.floor >= 0.01 ? c.floor.toFixed(2) : c.floor.toFixed(3)} {c.btc ? '₿' : 'Ξ'}
             </span>
+            <span style={{ display: 'flex', gap: 6, marginInlineStart: 'auto' }}>
             {onAlertsChange && (
               <button type="button"
                 style={{ ...collBtnStyle, color: alertMap[c.slug] ? '#ffcf72' : C.muted }}
@@ -1298,6 +1040,7 @@ function NftCollectionsBoard({ collections, order, hidden, onChange, alerts = ''
               onClick={() => move(idx, -1)}>▲</button>
             <button type="button" style={{ ...collBtnStyle, opacity: idx < ordered.length - 1 ? 1 : 0.25 }} disabled={idx === ordered.length - 1}
               onClick={() => move(idx, 1)}>▼</button>
+            </span>
           </div>
         )
       })}
@@ -1429,19 +1172,6 @@ function ScreenOrderSection({ value, hidden, onChange, onHiddenChange }: {
               {SCREEN_LABELS[screenId] ?? `Screen ${screenId}`}
             </span>
 
-            {/* eye: visible / hidden on the device (Home can't be hidden) */}
-            {!isHome && (
-              <button type="button" onClick={() => toggleHidden(screenId)}
-                title={hiddenSet.has(String(screenId)) ? 'Hidden on device (click to show' : 'Shown on device) click to hide'}
-                style={{
-                  background: 'none', border: 'none', cursor: 'pointer',
-                  fontSize: 15, lineHeight: 1, flexShrink: 0, padding: '0 2px',
-                  opacity: hiddenSet.has(String(screenId)) ? 0.6 : 1,
-                }}>
-                {hiddenSet.has(String(screenId)) ? '🚫' : '👁️'}
-              </button>
-            )}
-
             {/* up/down arrows (alternative to drag on mobile) */}
             {!isHome && (
               <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
@@ -1460,12 +1190,12 @@ function ScreenOrderSection({ value, hidden, onChange, onHiddenChange }: {
                   }}>▼</button>
               </div>
             )}
+            {!isHome && (
+              <Switch label={SCREEN_LABELS[screenId] ?? `Screen ${screenId}`} on={!hiddenSet.has(String(screenId))} onChange={() => toggleHidden(screenId)} />
+            )}
           </div>
         )
       })}
-      <p style={{ ...s.hint, marginTop: 8 }}>
-        Drag rows or use ▲▼ to reorder. Your device picks up the new order on its next check-in.
-      </p>
     </div>
   )
 }
@@ -1719,7 +1449,7 @@ function ProjectsEditor({ nodeCode }: { nodeCode: string }) {
 
   return (
     <div style={{ marginBottom: 4 }}>
-      <label style={s.label}>Projects</label>
+      <p style={{ ...s.hint, margin: '0 0 12px' }}>Tokens and NFT collections you belong to. The ★ one shows beside your name on the blocks you win.</p>
 
       {/* Saved projects */}
       {projects.length > 0 && (
@@ -1761,12 +1491,9 @@ function ProjectsEditor({ nodeCode }: { nodeCode: string }) {
           value={query}
           onChange={e => setQuery(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); search() } }}
-          placeholder="Search a token, or paste an OpenSea / Satflow link…"
+          placeholder="Token, or OpenSea link"
         />
-        <button type="button" onClick={search} disabled={loading} style={{
-          padding: '0 16px', background: C.surface, color: C.text, border: `1px solid ${C.border}`,
-          borderRadius: 8, fontSize: 13, fontWeight: 600, cursor: 'pointer', flexShrink: 0,
-        }}>{loading ? '…' : 'Search'}</button>
+        <button type="button" onClick={search} disabled={loading} className="tc-btn tc-btn--primary tc-btn--sm" style={{ flexShrink: 0 }}>{loading ? '…' : 'Search'}</button>
       </div>
 
       {/* Results */}
@@ -1787,10 +1514,6 @@ function ProjectsEditor({ nodeCode }: { nodeCode: string }) {
       )}
 
       {error && <p style={{ ...s.hint, color: C.red, opacity: 1 }}>{error}</p>}
-      <p style={s.hint}>
-        Communities you&apos;re part of: tokens or NFT collections. The ★ favorite is shown
-        next to your name on mined blocks and counts toward the community leaderboard.
-      </p>
     </div>
   )
 }
@@ -1805,7 +1528,7 @@ function NftPinlistEditor({ items, onChange }: { items: PinItem[]; onChange: (it
     if (!trimmed) return
     const parsed = parseOpenseaUrl(trimmed) ?? parseOrdinal(trimmed)
     if (!parsed) {
-      setError('Paste an OpenSea URL (https://opensea.io/item/…) or an Ordinals inscription URL/id (satflow.com/ordinal/…, ordinals.com/inscription/…).')
+      setError('That is not an OpenSea or Ordinals link.')
       return
     }
     if (parsed.chain === 'ord') {
@@ -1861,7 +1584,7 @@ function NftPinlistEditor({ items, onChange }: { items: PinItem[]; onChange: (it
           name:     `#${parsed.tokenId}`,
         }])
         setUrl('')
-        setError('Added. Preview metadata could not be fetched here, but the device will still resolve and display it.')
+        setError('Added. There is no preview here, but your device will show it.')
         return
       }
       onChange([...items, {
@@ -1883,14 +1606,13 @@ function NftPinlistEditor({ items, onChange }: { items: PinItem[]; onChange: (it
 
   return (
     <div style={{ marginBottom: 4 }}>
-      <p style={{ ...s.hint, marginBottom: 10, opacity: 1 }}>
-        Paste an OpenSea link (or an Ordinals inscription URL/id) to add NFTs one by one. Picks are ALWAYS shown on the device, alongside your wallet collections. </p>
+      <p style={{ ...s.hint, margin: '6px 0 10px' }}>Add up to 20 by hand: paste an OpenSea or Ordinals link.</p>
 
       {/* URL input + Add button */}
       <div style={{ display: 'flex', gap: 8, marginBottom: 6 }}>
         <input
           style={{ ...s.input, flex: 1 }}
-          placeholder="https://opensea.io/item/ethereum/0x…/3968"
+          placeholder="https://opensea.io/item/…"
           value={url}
           onChange={e => { setUrl(e.target.value); setError(null) }}
           onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addItem() } }}
@@ -1899,23 +1621,13 @@ function NftPinlistEditor({ items, onChange }: { items: PinItem[]; onChange: (it
           type="button"
           onClick={addItem}
           disabled={resolving || !url.trim()}
-          style={{
-            padding: '10px 18px', background: C.blue, color: '#fff',
-            border: 'none', borderRadius: 8, fontWeight: 'bold', fontSize: 13,
-            cursor: resolving || !url.trim() ? 'not-allowed' : 'pointer',
-            opacity: resolving || !url.trim() ? 0.45 : 1, flexShrink: 0,
-            transition: 'opacity .15s',
-          }}
+          className="tc-btn tc-btn--primary tc-btn--sm" style={{ flexShrink: 0 }}
         >{resolving ? '…' : 'Add'}</button>
       </div>
 
       {error && <p style={{ fontSize: 12, color: C.red, margin: '4px 0 10px' }}>{error}</p>}
 
-      {items.length === 0 ? (
-        <p style={{ ...s.hint, textAlign: 'center', padding: '18px 0', opacity: 0.4 }}>
-          No NFTs added yet. Paste an OpenSea link above.
-        </p>
-      ) : (
+      {items.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 10 }}>
           {items.map((item, idx) => (
             <div key={idx} style={{
@@ -1975,10 +1687,7 @@ function NftPinlistEditor({ items, onChange }: { items: PinItem[]; onChange: (it
               >✕</button>
             </div>
           ))}
-          <p style={{ ...s.hint, marginTop: 2 }}>
-            {items.length}/20 NFTs · Picks merge with the wallet scan, remove one and that
-            grid cell returns to the wallet collections.
-          </p>
+          <p style={{ ...s.hint, marginTop: 2 }}>{items.length}/20 NFTs</p>
         </div>
       )}
     </div>
@@ -1996,37 +1705,19 @@ function Centered({ children }: { children: React.ReactNode }) {
 // ── Styles ────────────────────────────────────────────────────────────────────
 const s: Record<string, React.CSSProperties> = {
   root:    { minHeight: '70vh', background: C.bg, color: C.text, fontFamily: 'var(--tc-sans)' },
-  content: { maxWidth: 560, margin: '0 auto', padding: '28px 20px 80px' },
-
-  header: {
-    display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
-    width: '100%', maxWidth: 992, margin: '0 auto', padding: '20px 16px 0', boxSizing: 'border-box',
-  },
-  back:      { color: '#c5c5c5', textDecoration: 'none', fontSize: 14, whiteSpace: 'nowrap', flex: '1 0 0' },
-  logoWrap:  { display: 'flex', alignItems: 'center', gap: 10 },
-  logo:      { fontSize: 16, fontWeight: 'bold', color: C.text, display: 'flex', gap: 6, alignItems: 'center', flex: '0 0 auto', justifyContent: 'center' },
-  badge:     { background: C.green, color: C.onGreen, fontSize: 10, fontWeight: 'bold', padding: '2px 6px', borderRadius: 4 },
-  genBadge:  { fontSize: 14 },
-  setupLink: { color: C.muted, fontSize: 13, textDecoration: 'none', border: `1px solid ${C.border}`, padding: '5px 10px', borderRadius: 6, flex: '0 0 auto' },
-  statsBar:  { display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 36, padding: '12px 20px', borderBottom: `1px solid ${C.border}`, background: C.card },
-
-  section: {
-    borderLeft: `3px solid ${C.green}`, paddingLeft: 16,
-    marginBottom: 28,
-  },
-  sectionTitle: { fontSize: 16, fontWeight: 'bold', letterSpacing: 1.2, textTransform: 'uppercase', fontFamily: 'var(--tc-label)', color: '#ffffff', marginBottom: 16, marginTop: 0 },
+  content: { maxWidth: 560, margin: '0 auto', padding: '24px 16px 60px' },
+  panel:   { background: C.card, border: `1px solid ${C.border}`, borderRadius: 14, padding: 16 },
+  steps:   { margin: 0, paddingInlineStart: 18, display: 'grid', gap: 8, fontSize: 14, lineHeight: 1.5, color: '#c5c5c5' },
 
   label: { display: 'block', fontSize: 13, color: C.muted, marginBottom: 6, fontWeight: 500 },
-  hint:  { fontSize: 12, color: C.muted, marginTop: 5, lineHeight: 1.5, opacity: 0.7 },
+  hint:  { fontSize: 13, color: C.muted, marginTop: 6, lineHeight: 1.45 },
   input: {
     width: '100%', padding: '10px 12px', background: C.surface, color: C.text,
-    border: `1px solid ${C.border}`, borderRadius: 8, fontSize: 14,
+    border: `1px solid ${C.border}`, borderRadius: 8, fontSize: 16,   // under 16 an iPhone zooms the page on focus
     boxSizing: 'border-box', outline: 'none',
     transition: 'border-color 0.15s',
   },
   atSign:       { position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: C.muted, fontSize: 14, pointerEvents: 'none' },
-  checkboxLabel: { display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, color: C.muted, cursor: 'pointer' },
 
-  msg:      { fontSize: 12, marginTop: 10 },
-  bodyText: { color: C.muted, fontSize: 15, lineHeight: 1.7, marginTop: 0 },
+  msg:      { fontSize: 13, marginTop: 10 },
 }

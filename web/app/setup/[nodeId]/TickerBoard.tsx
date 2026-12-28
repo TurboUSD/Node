@@ -250,7 +250,7 @@ function CompactCard({
       </div>
 
       {/* Text */}
-      <div style={{ flex: 1, minWidth: 0 }}>
+      <div style={{ flex: '1 1 130px', minWidth: 0 }}>
         <div style={{ fontSize: 14, fontWeight: 700, color: C.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {ticker.base_name}
         </div>
@@ -271,7 +271,7 @@ function CompactCard({
       <Sparkline candles={sparkCandles} isUp={isUp} />
 
       {/* Buttons */}
-      <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+      <div style={{ display: 'flex', gap: 6, flexShrink: 0, marginLeft: 'auto' }}>
         {onBell && (
           <button
             style={{ ...s.iconBtn, color: alert ? C.yellow : C.muted }}
@@ -450,9 +450,9 @@ function SearchRow({ nodeCode, onAdded }: { nodeCode: string; onAdded: () => voi
           value={query}
           onChange={e => setQuery(e.target.value)}
           onKeyDown={e => e.key === 'Enter' && search()}
-          placeholder="Search token (name, symbol, or address)…"
+          placeholder="Search a token"
         />
-        <button className="tc-btn tc-btn--primary" style={{ flexShrink: 0, padding: '0.7rem 1.1rem', fontSize: 14 }} onClick={search} disabled={loading}>
+        <button type="button" className="tc-btn tc-btn--primary tc-btn--sm" style={{ flexShrink: 0 }} onClick={search} disabled={loading}>
           {loading ? '…' : 'Search'}
         </button>
       </div>
@@ -471,7 +471,7 @@ function SearchRow({ nodeCode, onAdded }: { nodeCode: string; onAdded: () => voi
                 className="tc-btn tc-btn--primary" style={{ padding: '7px 14px', fontSize: 12.5, flexShrink: 0 }}
                 onClick={() => add(r)}
                 disabled={adding === r.pairAddress}
-              >{adding === r.pairAddress ? '…' : '+ Add'}</button>
+              >{adding === r.pairAddress ? '…' : 'Add'}</button>
             </div>
           ))}
         </div>
@@ -639,20 +639,9 @@ export default function TickerBoard({ nodeCode, isOwner, alerts = '', onAlertsCh
 
   return (
     <div ref={containerRef} style={s.root}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
-        <h2 style={s.sectionTitle}>Token Screener</h2>
-        <span style={s.count}>{tickers.length}/10</span>
-      </div>
-
       {/* Search bar — owner only, when under 10 tickers */}
       {isOwner && tickers.length < 10 && (
         <SearchRow nodeCode={nodeCode} onAdded={loadTickers} />
-      )}
-
-      {tickers.length === 0 && (
-        <p style={{ color: C.muted, fontSize: 13 }}>
-          {isOwner ? 'Search for a token above to add it to your screener.' : 'No tickers added yet.'}
-        </p>
       )}
 
       {/* Ticker list */}
@@ -711,7 +700,7 @@ export default function TickerBoard({ nodeCode, isOwner, alerts = '', onAlertsCh
                     onClick={() => clearAlert(t.pool_address)}>Clear</button>
                 )}
                 <span style={{ fontSize: 11, color: C.muted }}>
-                  Saved with the page&apos;s Save button; rings TURBOALARM on the device.
+                  It starts once you save the changes.
                 </span>
               </div>
             )}
@@ -724,7 +713,7 @@ export default function TickerBoard({ nodeCode, isOwner, alerts = '', onAlertsCh
 
 // ── Styles ─────────────────────────────────────────────────────────────────────
 const s: Record<string, React.CSSProperties> = {
-  root: { marginBottom: 40 },
+  root: { marginTop: 6 },
 
   sectionTitle: {
     fontSize: 16, fontWeight: 'bold', color: '#ffffff',
@@ -749,8 +738,8 @@ const s: Record<string, React.CSSProperties> = {
   },
 
   compactCard: {
-    display: 'flex', alignItems: 'center', gap: 12,
-    background: C.card, border: `1px solid ${C.border}`, borderRadius: 10,
+    display: 'flex', alignItems: 'center', gap: '10px 12px', flexWrap: 'wrap',
+    background: C.surface, border: `1px solid ${C.border}`, borderRadius: 10,
     padding: '10px 12px', marginBottom: 6,
     transition: 'border-color .15s',
   },
@@ -788,7 +777,7 @@ const s: Record<string, React.CSSProperties> = {
 
   searchInput: {
     flex: 1, padding: '9px 12px', background: C.surface, color: C.text,
-    border: `1px solid ${C.border}`, borderRadius: 8, fontSize: 13,
+    border: `1px solid ${C.border}`, borderRadius: 8, fontSize: 16, minWidth: 0,
   },
   searchDropdown: {
     background: C.card, border: `1px solid ${C.border}`, borderRadius: 8,

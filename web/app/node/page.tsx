@@ -78,6 +78,7 @@ function projectLabel(symbol?: string | null, name?: string | null, count?: numb
 
 // ── Page ──────────────────────────────────────────────────────────────────────
 export default function NodeProductPage() {
+  const [more, setMore] = useState(false)   // the hero's text past its first sentence
   const [nodes,  setNodes]  = useState<NodeRow[]>([])
   const [blocks, setBlocks] = useState<MiningBlock[]>([])
   const [state,  setState]  = useState<'loading' | 'ok' | 'error'>('loading')
@@ -147,16 +148,20 @@ export default function NodeProductPage() {
               </h1>
               <p className="mt-5 max-w-2xl text-[15px] leading-relaxed text-ink-2 sm:text-base">
                 A 4-inch touch display that sits on your desk, joins the TurboUSD network and can mine ₸USD just by being
-                online: every hour, one node wins the block. The rest of the time it is your market ticker, your alarm
-                clock, your NFT gallery and a brutally honest inflation monitor.
-              </p>
-              <Buttons className="mt-7" />
-              <p className="mt-5 max-w-xl text-[13px] leading-relaxed text-muted">
-                Runs on the Seeed SenseCAP Indicator D1: off-the-shelf hardware, no soldering, flashed from your browser.
+                online.{' '}
+                {more ? null : (
+                  <button type="button" onClick={() => setMore(true)} aria-expanded={false} className="whitespace-nowrap font-medium text-turbo-2 underline-offset-4 hover:underline">Read more</button>
+                )}
+                <span hidden={!more}>
+                  Every hour, one node wins the block. The rest of the time it is your market ticker, your alarm clock, your
+                  NFT gallery and a brutally honest inflation monitor.
+                </span>
               </p>
             </div>
-            <div className="mt-10 flex min-w-0 justify-center lg:mt-0">
+            <div className="mt-8 flex min-w-0 flex-col items-center lg:mt-0">
               <DeviceRenderCarousel />
+              <Buttons className="mt-6 justify-center" />
+              <p className="mt-4 whitespace-nowrap text-center text-[12px] text-muted sm:text-[13px]">Runs on the Seeed SenseCAP Indicator. No soldering.</p>
             </div>
           </div>
         </section>
@@ -192,9 +197,9 @@ export default function NodeProductPage() {
             <div className="min-w-0">
               <dl className="grid grid-cols-2 gap-3 sm:gap-4">
                 {SPECS.map(x => (
-                  <div key={x.label} className="panel px-4 py-3.5">
+                  <div key={x.label} className="panel min-w-0 px-3 py-3.5 sm:px-4">
                     <dt className="text-lg font-semibold text-ink sm:text-xl">{x.value}</dt>
-                    <dd className="mt-1 text-[12.5px] leading-snug text-muted">{x.label}</dd>
+                    <dd className="fit-line mt-1 text-[12.5px] leading-snug text-muted" data-fit-min="8">{x.label}</dd>
                   </div>
                 ))}
               </dl>
@@ -456,8 +461,9 @@ function DeviceRenderCarousel() {
           <button key={i} aria-label={`Screen ${i + 1}`}
             onClick={() => { stopAuto(); setIdx(i); startAuto() }}
             style={{
-              width: 7, height: 7, borderRadius: '50%', border: 'none', padding: 0, cursor: 'pointer',
-              background: i === idx ? C.green : '#3a3a3a', transition: 'background 250ms ease',
+              // the open one is a dash, like every other row of slides on the sites
+              width: i === idx ? 16 : 6, height: 6, borderRadius: 3, border: 'none', padding: 0, cursor: 'pointer',
+              background: i === idx ? C.green : '#3a3a3a', transition: 'all 250ms ease',
             }} />
         ))}
       </div>
