@@ -281,7 +281,7 @@ const s: Record<string, React.CSSProperties> = {
   root:    { minHeight: '70vh', background: C.bg, color: C.text, fontFamily: 'var(--tc-sans)' },
   header: {
     display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
-    width: '100%', maxWidth: 1080, margin: '0 auto', padding: '20px 16px 0', boxSizing: 'border-box',
+    width: '100%', maxWidth: 992, margin: '0 auto', padding: '20px 16px 0', boxSizing: 'border-box',
   },
   back:    { color: '#c5c5c5', textDecoration: 'none', fontSize: 14, whiteSpace: 'nowrap' },
   logo:    { fontSize: 16, fontWeight: 'bold', color: C.text },

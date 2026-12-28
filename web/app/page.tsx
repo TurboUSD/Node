@@ -401,7 +401,7 @@ export default function NetworkPage() {
       <div className="tc-chrome">
         <section className="relative overflow-hidden pb-8 pt-10 sm:pb-10 sm:pt-14">
           <div className="grid-bg absolute inset-0" aria-hidden />
-          <div className="relative mx-auto max-w-[1112px] px-4 sm:flex sm:items-end sm:justify-between sm:gap-10">
+          <div className="relative mx-auto max-w-[992px] px-4 sm:flex sm:items-end sm:justify-between sm:gap-10">
             <div className="min-w-0">
               <p className="eyebrow eyebrow--turbo">₸USD Network</p>
               <h1 className="display mt-3 text-[2rem] leading-[1.06] sm:text-5xl">
@@ -438,7 +438,7 @@ export default function NetworkPage() {
             </div>
           </div>
         )}
-        <div style={{ display: 'flex', alignItems: 'stretch', justifyContent: 'center' }}>
+        <div className="tn-lane" style={{ display: 'flex', alignItems: 'stretch', justifyContent: 'center' }}>
           <div style={{ ...s.tickerMinedLane, paddingTop: 12 }} className="tusd-lane"
             onMouseDown={onBlockLaneDown}
             ref={el => {
@@ -479,7 +479,8 @@ export default function NetworkPage() {
       {/* ── Get notified banner ── */}
       <GetNotifiedBanner />
 
-      {/* ── Node Map ── */}
+      {/* ── Node map, and beside it on a computer who is online ── */}
+      <div className="tn-duo">
       <NodeMap nodes={nodes} favs={favs} onSelect={setSelectedNode} />
 
         {/* ── Nodes Online ── */}
@@ -490,11 +491,12 @@ export default function NetworkPage() {
           </h2>
           {activeList.length === 0
             ? <p style={s.empty}>No nodes online.</p>
-            : activeList.map(node => (
-              <OnlineNodeCard key={node.node_code} node={node} wide={winW >= 640} onClick={() => setSelectedNode(node)} />
-            ))
+            : <div className="tn-online">{activeList.map(node => (
+              <OnlineNodeCard key={node.node_code} node={node} wide={winW >= 640 && winW < 900} onClick={() => setSelectedNode(node)} />
+            ))}</div>
           }
         </section>
+      </div>
 
         {/* ── Network growth sparkline ── */}
         {weeklyGrowth.length > 1 && (
@@ -621,6 +623,13 @@ export default function NetworkPage() {
           to   { transform: translateX(-50%); }
         }
         .tn-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .tn-map { height: clamp(220px, 46vw, 300px); }
+        @media (min-width: 900px) {
+          .tn-lane { max-width: 992px; margin: 0 auto; padding: 0 8px; }
+          .tusd-lane { max-width: calc(100% - 150px) !important; mask-image: linear-gradient(90deg, transparent, #000 48px); }
+          .tn-duo { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+          .tn-online { max-height: 330px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #333 transparent; }
+        }
         @media (min-width: 720px) { .tn-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
       `}</style>
     </div>
@@ -958,26 +967,31 @@ function NodeMap({ nodes, favs, onSelect }: { nodes: NodeRow[]; favs: Record<str
       const map = L.map(containerRef.current, {
         center:          [25, 10],
         zoom:            2,
-        minZoom:         1,
+        minZoom:         0.4,
+        // any zoom, so one world fills the frame edge to edge instead of showing the map twice
+        zoomSnap:        0,
         scrollWheelZoom: false,
-        worldCopyJump:   true,
+        maxBounds:       [[-85, -180], [85, 180]],
+        maxBoundsViscosity: 1,
         zoomControl:     true,
       })
       L.tileLayer(
         'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
-        { attribution: 'Tiles © Esri &mdash; Esri, DeLorme, NAVTEQ', maxZoom: 16 }
+        { attribution: 'Tiles © Esri &mdash; Esri, DeLorme, NAVTEQ', maxZoom: 16, noWrap: true }
       ).addTo(map)
       mapRef.current = map
 
       // Always open framed to the WHOLE WORLD (both mobile and desktop) — never
-      // zoom into wherever the nodes happen to be. fitBounds sizes the world to
-      // the container, so it fits at any width/height. Re-fit on resize so it
+      // zoom into wherever the nodes happen to be. The world takes the container's
+      // width. Re-fit on resize so it
       // stays whole-world across breakpoints/orientation changes.
-      const WORLD_BOUNDS = L.latLngBounds([[-58, -170], [76, 170]])
       const fitWorld = () => {
         if (!mapRef.current) return
         mapRef.current.invalidateSize(false)
-        mapRef.current.fitBounds(WORLD_BOUNDS, { animate: false, padding: [6, 6] })
+        // one world exactly as wide as the frame: no second copy at the sides and no empty strip
+        const wide = Math.log2((containerRef.current?.clientWidth || 512) / 256)
+        mapRef.current.setMinZoom(wide)
+        mapRef.current.setView([27, 0], wide, { animate: false })
       }
       fitWorld()
       // The container often gets its final size a tick after mount — re-fit once
@@ -1051,7 +1065,7 @@ function NodeMap({ nodes, favs, onSelect }: { nodes: NodeRow[]; favs: Record<str
         /* Node popup must sit ABOVE the zoom control (Leaflet controls are z-index 1000). */
         .leaflet-popup{z-index:1200!important}
         .leaflet-pane.leaflet-popup-pane{z-index:1200!important}
-        .leaflet-container{background:#0d0d0d!important;font-family:inherit}
+        .tn-map,.leaflet-container{background:#232427!important;font-family:inherit}
         .leaflet-control-zoom a{background:#1c1c1c!important;color:#aaa!important;border-color:#2a2a2a!important}
         .leaflet-control-zoom a:hover{background:#242424!important;color:#e8e8e8!important}
         .leaflet-control-attribution{background:rgba(0,0,0,.5)!important;color:#444!important;font-size:9px!important}
@@ -1061,7 +1075,7 @@ function NodeMap({ nodes, favs, onSelect }: { nodes: NodeRow[]; favs: Record<str
       `}</style>
       <div
         ref={containerRef}
-        style={{ height: 'clamp(240px, 42vw, 420px)', borderRadius: 14, overflow: 'hidden', border: `1px solid ${C.border}` }}
+        className="tn-map" style={{ borderRadius: 14, overflow: 'hidden', border: `1px solid ${C.border}` }}
       />
       <p style={{ fontSize: 13, color: C.muted, margin: '10px 0 0', lineHeight: 1.5 }}>
         Each node&apos;s location comes from its IP and is blurred to the country. The markers are not exact, on purpose.
@@ -1521,7 +1535,7 @@ const s: Record<string, React.CSSProperties> = {
   blockCountry: { fontSize: 10, color: '#b5b5b5', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 92 },
 
   // Stats
-  statsBar: { display: 'grid', gap: 12, maxWidth: 1080, margin: '0 auto', padding: '24px 16px 0' },
+  statsBar: { display: 'grid', gap: 12, maxWidth: 992, margin: '0 auto', padding: '24px 16px 0' },
   stat: { background: C.card, border: `1px solid ${C.border}`, borderRadius: 14, padding: '14px 16px', minWidth: 0 },
 
   // Get notified banner — inside content div, matches content width automatically
@@ -1533,7 +1547,7 @@ const s: Record<string, React.CSSProperties> = {
   },
 
   // Content
-  content:      { maxWidth: 1080, margin: '0 auto', padding: '24px 16px 80px' },
+  content:      { maxWidth: 992, margin: '0 auto', padding: '24px 16px 80px' },
   section:      { marginBottom: 48 },
   sectionTitle: { fontSize: 22, fontWeight: 600, letterSpacing: '-0.02em', lineHeight: 1.15, color: C.text, margin: '0 0 16px', display: 'flex', alignItems: 'center', gap: 10 },
   count:        { background: C.surface, border: `1px solid ${C.border}`, borderRadius: 8, padding: '3px 9px', fontSize: 12, fontWeight: 500, letterSpacing: 0, color: '#c5c5c5' },
