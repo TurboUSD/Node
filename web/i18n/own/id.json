@@ -395,5 +395,9 @@
  "Price": "Harga",
  "Inflation": "Inflasi",
  "Loading…": "Memuat…",
- "No data": "Tidak ada data"
+ "No data": "Tidak ada data",
+ "Approximate on purpose: country level only.": "Sengaja perkiraan: hanya negara.",
+ "Your node could be here.": "Node-mu bisa ada di sini.",
+ "Mining alerts": "Notifikasi mining",
+ "Network growth": "Pertumbuhan jaringan"
 }

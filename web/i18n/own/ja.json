@@ -395,5 +395,9 @@
  "Price": "価格",
  "Inflation": "インフレ",
  "Loading…": "読み込み中…",
- "No data": "データなし"
+ "No data": "データなし",
+ "Approximate on purpose: country level only.": "意図的に大まか：国単位のみ。",
+ "Your node could be here.": "ここにあなたのノードを。",
+ "Mining alerts": "マイニング通知",
+ "Network growth": "ネットワークの成長"
 }

@@ -395,5 +395,9 @@
  "Price": "Цена",
  "Inflation": "Инфляция",
  "Loading…": "Загрузка…",
- "No data": "Нет данных"
+ "No data": "Нет данных",
+ "Approximate on purpose: country level only.": "Намеренно приблизительно: только страна.",
+ "Your node could be here.": "Здесь мог бы быть ваш узел.",
+ "Mining alerts": "Оповещения",
+ "Network growth": "Рост сети"
 }

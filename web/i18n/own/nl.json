@@ -395,5 +395,9 @@
  "Price": "Prijs",
  "Inflation": "Inflatie",
  "Loading…": "Laden…",
- "No data": "Geen gegevens"
+ "No data": "Geen gegevens",
+ "Approximate on purpose: country level only.": "Bewust bij benadering: alleen het land.",
+ "Your node could be here.": "Hier kan jouw node staan.",
+ "Mining alerts": "Miningmeldingen",
+ "Network growth": "Netwerkgroei"
 }

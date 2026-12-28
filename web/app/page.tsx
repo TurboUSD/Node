@@ -449,10 +449,13 @@ export default function NetworkPage() {
 
       {/* ── Stats ── */}
       <dl style={s.statsBar} className="tn-stats">
-        <Stat label="Total nodes" value={nodes.length.toLocaleString('en-US')} />
-        <Stat label="Online now"  value={onlineCount.toLocaleString('en-US')} live />
-        <Stat label="Verified"    value={verifiedCount.toLocaleString('en-US')} />
-        <Stat label="Mined so far" value={`₸${Math.round(minedTusd).toLocaleString('en-US')}`} />
+        <div style={s.stat} className="tn-three">
+          <Stat label="Total nodes" value={nodes.length.toLocaleString('en-US')} />
+          <Stat label="Online now"  value={onlineCount.toLocaleString('en-US')} live />
+          <Stat label="Verified"    value={verifiedCount.toLocaleString('en-US')} check />
+        </div>
+        <div style={s.stat}><Stat label="Mined so far" value={`₸${Math.round(minedTusd).toLocaleString('en-US')}`} /></div>
+        <Growth trend={weeklyGrowth.map(w => w.total)} />
       </dl>
 
       <div style={s.content}>
@@ -468,8 +471,7 @@ export default function NetworkPage() {
       <div className="tn-duo">
       <NodeMap nodes={nodes} favs={favs} onSelect={setSelectedNode} />
 
-        {/* ── Nodes Online, and under them, down to the foot of the map, how the network grew ── */}
-        <div className="tn-side">
+        {/* ── Nodes Online, and as tall as the map: more than three scroll ── */}
         <section style={s.section}>
           <h2 style={s.sectionTitle}>
             Nodes online
@@ -477,15 +479,15 @@ export default function NetworkPage() {
           </h2>
           {activeList.length === 0
             ? <p style={s.empty}>No nodes online.</p>
-            : <div className="tn-online">{activeList.map(node => (
-              <OnlineNodeCard key={node.node_code} node={node} wide={winW >= 640 && winW < 900} onClick={() => setSelectedNode(node)} />
-            ))}</div>
+            : <div className="tn-online">
+              {activeList.map(node => (
+                <OnlineNodeCard key={node.node_code} node={node} wide={winW >= 640 && winW < 900} onClick={() => setSelectedNode(node)} />
+              ))}
+              {/* on a computer the list is as tall as the map: while it is short, the free place invites */}
+              {activeList.length < 3 && <Link href="/node" className="tn-free">Your node could be here.</Link>}
+            </div>
           }
         </section>
-        {weeklyGrowth.length > 1 && (
-          <NetworkGrowthSparkline data={weeklyGrowth} totalNodes={nodes.length} />
-        )}
-        </div>
       </div>
 
         {/* ── Leaderboard ── */}
@@ -610,33 +612,36 @@ export default function NetworkPage() {
         .tn-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         .tn-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
         .tn-cta { justify-content: center; margin: 0 0 40px; }
-        /* the alerts: on a phone the message and its button share the last line, on a computer the button stands at the end */
+        @media (max-width: 639px) { .tn-cta > .tc-btn { padding-inline: 0.4rem; font-size: 0.9rem; white-space: nowrap; } }
+        /* the alerts: on a phone two lines, the name and the message, with the button beside both */
+        .tn-wide { display: none; }
         .tn-alert { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; }
-        .tn-alert-t { grid-column: 1 / -1; font-size: 15px; font-weight: 600; line-height: 1.3; padding-right: 22px; }
-        .tn-alert-m { grid-column: 1 / -1; margin-top: 3px; font-size: 13px; color: #c5c5c5; }
-        .tn-alert-c { justify-self: start; margin-top: 10px; padding: 7px 10px; border-radius: 7px; background: #000; border: 1px solid rgba(255,255,255,0.14); font-size: 12px; white-space: nowrap; }
-        .tn-alert-b { margin-top: 10px; }
+        .tn-alert-t { font-size: 15px; font-weight: 600; line-height: 1.3; }
+        .tn-alert-c { grid-column: 1; justify-self: start; margin-top: 3px; font-size: 12.5px; color: #c5c5c5; white-space: nowrap; }
+        .tn-alert-b { grid-column: 2; grid-row: 1 / span 2; margin-inline-end: 22px; }
         @media (min-width: 640px) {
+          .tn-wide { display: block; }
+          .tn-slim { display: none; }
           .tn-alert { grid-template-columns: auto auto minmax(0, 1fr); column-gap: 8px; }
-          .tn-alert-m { grid-column: 1; }
-          .tn-alert-c { grid-column: 2; margin-top: 3px; padding: 2px 7px; }
-          .tn-alert-b { grid-column: 3; grid-row: 1 / span 2; justify-self: end; margin: 0 24px 0 0; }
           .tn-alert-t { grid-column: 1 / span 2; }
+          .tn-alert-m { grid-column: 1; margin-top: 3px; font-size: 13px; color: #c5c5c5; }
+          .tn-alert-c { grid-column: 2; padding: 2px 7px; border-radius: 7px; background: #000; border: 1px solid rgba(255,255,255,0.14); font-size: 12px; color: #f5f5f5; }
+          .tn-alert-b { grid-column: 3; justify-self: end; margin-inline-end: 24px; }
         }
+        .tn-trend { position: absolute; inset-inline-end: 0; bottom: 0; width: 100%; height: 56%; pointer-events: none; }
+        .tn-three { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 12px; }
+        .tn-free { display: none; }
         .tn-map { height: clamp(220px, 46vw, 300px); }
         @media (min-width: 900px) {
           .tn-lane { max-width: 992px; margin: 0 auto; padding: 0 8px; }
           .tusd-lane { max-width: calc(100% - 150px) !important; mask-image: linear-gradient(90deg, transparent, #000 48px); }
           .tn-duo { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 24px; align-items: stretch; }
-          .tn-side { display: flex; flex-direction: column; }
-          .tn-side > section:first-child { margin-bottom: 18px !important; }
-          .tn-growth { flex: 1; display: flex; flex-direction: column; min-height: 130px; }
-          .tn-growth > h2 { margin-bottom: 10px !important; }
-          .tn-growth-card { flex: 1; display: flex; flex-direction: column; min-height: 88px; }
-          .tn-growth-card > svg { flex: 1; min-height: 0; }
-          .tn-online { max-height: 188px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #333 transparent; }
+          .tn-online { height: 300px; display: flex; flex-direction: column; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #333 transparent; }
+          .tn-online > div { flex: none; }
+          .tn-free { flex: 1; min-height: 88px; display: flex; align-items: center; justify-content: center; border: 1px dashed rgba(67,227,151,0.4); border-radius: 14px; color: #43e397; font-size: 14px; text-decoration: none; }
+          .tn-free:hover { border-color: #43e397; background: rgba(0,202,106,0.08); }
         }
-        @media (min-width: 720px) { .tn-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+        @media (min-width: 720px) { .tn-stats { grid-template-columns: 1.9fr 1fr 1fr; } .tn-three { grid-column: auto; padding-inline: 26px !important; } }
       ` }} />
     </div>
   )
@@ -727,13 +732,38 @@ function BlockTile({ block, circlePct, minsLeft }: {
 
 // ── Sub-components ─────────────────────────────────────────────────────────────
 
-function Stat({ label, value, live = false }: { label: string; value: string; live?: boolean }) {
+function Stat({ label, value, live = false, check = false }: { label: string; value: string; live?: boolean; check?: boolean }) {
   return (
-    <div style={s.stat}>
-      <dt style={{ fontSize: 12.5, color: C.muted, display: 'flex', alignItems: 'center', gap: 7 }}>
-        {live && <span style={{ width: 6, height: 6, borderRadius: '50%', background: C.green, flexShrink: 0 }} />}{label}
+    <div style={{ minWidth: 0 }}>
+      <dt style={{ fontSize: 12.5, color: C.muted, display: 'flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }}>
+        {live && <span style={{ width: 6, height: 6, borderRadius: '50%', background: C.green, flexShrink: 0 }} />}
+        {/* the tick of the nodes' own cards */}
+        {check && <span aria-hidden style={{ fontSize: 11, lineHeight: 1, color: '#1d9bf0', fontWeight: 700, flexShrink: 0 }}>✓</span>}
+        {label}
       </dt>
       <dd style={{ margin: '5px 0 0', fontSize: 26, fontWeight: 600, lineHeight: 1.2, color: C.text, fontFamily: 'var(--tc-mono)', fontVariantNumeric: 'tabular-nums' }}>{value}</dd>
+    </div>
+  )
+}
+
+/** How many nodes there were, week by week: a line along the foot of its own card. */
+function Growth({ trend }: { trend: number[] }) {
+  const top = trend.length ? Math.max(...trend) : 0
+  const line = trend.length > 1 && top > 0
+    ? trend.map((v, i) => `${(i / (trend.length - 1)) * 100},${34 - (v / top) * 30}`).join(' ')
+    : null
+  return (
+    <div style={{ ...s.stat, position: 'relative', overflow: 'hidden' }}>
+      <dt style={{ fontSize: 12.5, color: C.muted, whiteSpace: 'nowrap' }}>Network growth</dt>
+      <dd style={{ margin: 0 }} aria-hidden>
+        {line && (
+          <svg className="tn-trend" viewBox="0 0 100 36" preserveAspectRatio="none">
+            <defs><linearGradient id="tn-trend" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={C.green} stopOpacity="0.28" /><stop offset="100%" stopColor={C.green} stopOpacity="0" /></linearGradient></defs>
+            <polygon points={`0,36 ${line} 100,36`} fill="url(#tn-trend)" />
+            <polyline points={line} fill="none" stroke={C.green} strokeWidth="2" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+          </svg>
+        )}
+      </dd>
     </div>
   )
 }
@@ -841,12 +871,12 @@ function GetNotifiedBanner() {
       {/* Dismiss pinned to the corner so it doesn't eat a column of width */}
       <button
         onClick={dismiss}
-        style={{ position: 'absolute', top: 6, right: 8, background: 'none', border: 'none', color: C.muted, cursor: 'pointer', fontSize: 13, padding: 2, lineHeight: 1 }}
+        style={{ position: 'absolute', top: 6, insetInlineEnd: 8, background: 'none', border: 'none', color: C.muted, cursor: 'pointer', fontSize: 13, padding: 2, lineHeight: 1 }}
         aria-label="Dismiss"
       >✕</button>
-      <div className="tn-alert-t">Mining alerts on Telegram</div>
-      <div className="tn-alert-m">Send the bot this message:</div>
-      <code className="tn-alert-c" translate="no">/mynode YOUR_CODE</code>
+      <div className="tn-alert-t"><span className="tn-wide">Mining alerts on Telegram</span><span className="tn-slim">Mining alerts</span></div>
+      <div className="tn-alert-m tn-wide">Send the bot this message:</div>
+      <code className="tn-alert-c" translate="no" dir="ltr">/mynode YOUR_CODE</code>
       <a href="https://t.me/ami9000_bot" target="_blank" rel="noreferrer" className="tc-btn tc-btn--ghost tc-btn--sm tn-alert-b">
         Open bot
       </a>
@@ -1080,50 +1110,12 @@ function NodeMap({ nodes, favs, onSelect }: { nodes: NodeRow[]; favs: Record<str
         ref={containerRef}
         className="tn-map" style={{ borderRadius: 14, overflow: 'hidden', border: `1px solid ${C.border}` }}
       />
-      <p style={{ fontSize: 13, color: C.muted, margin: '10px 0 0', lineHeight: 1.5 }}>
-        Each node&apos;s location comes from its IP and is blurred to the country. The markers are not exact, on purpose.
+      <p style={{ fontSize: 13, color: C.muted, margin: '10px 0 0', lineHeight: 1.5, whiteSpace: 'nowrap' }}>
+        Approximate on purpose: country level only.
       </p>
       {locInfoOpen && (
         <InfoModal title="Approximate location" body={LOCATION_HELP} onClose={() => setLocInfoOpen(false)} />
       )}
-    </section>
-  )
-}
-
-function NetworkGrowthSparkline({ data, totalNodes }: {
-  data:       { week: string; total: number }[]
-  totalNodes: number
-}) {
-  const W = 300
-  const H = 52
-  const maxVal = data[data.length - 1]?.total ?? 1
-  const pts = data
-    .map((d, i) => `${(i / Math.max(1, data.length - 1)) * W},${H - (d.total / maxVal) * (H - 6)}`)
-    .join(' ')
-  const first = data[0]?.week ? new Date(data[0].week + 'T00:00:00Z').toLocaleDateString('en-GB', { month: 'short', year: '2-digit' }) : ''
-
-  return (
-    <section style={s.section} className="tn-growth">
-      <h2 style={s.sectionTitle}>
-        Network growth
-        <span style={s.count}>{totalNodes} total</span>
-      </h2>
-      <div className="tn-growth-card" style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 10, padding: '14px 16px 10px' }}>
-        <svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none">
-          <defs>
-            <linearGradient id="sg" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={C.green} stopOpacity="0.25" />
-              <stop offset="100%" stopColor={C.green} stopOpacity="0" />
-            </linearGradient>
-          </defs>
-          <polygon points={`0,${H} ${pts} ${W},${H}`} fill="url(#sg)" />
-          <polyline points={pts} fill="none" stroke={C.green} strokeWidth="2" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
-        </svg>
-        <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 6 }}>
-          <span style={{ fontSize: 10, color: C.muted }}>{first}</span>
-          <span style={{ fontSize: 10, color: C.muted }}>Now</span>
-        </div>
-      </div>
     </section>
   )
 }

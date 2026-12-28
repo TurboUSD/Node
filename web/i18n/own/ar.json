@@ -395,5 +395,9 @@
  "Price": "السعر",
  "Inflation": "التضخم",
  "Loading…": "جارٍ التحميل…",
- "No data": "لا بيانات"
+ "No data": "لا بيانات",
+ "Approximate on purpose: country level only.": "تقريبي عن قصد: الدولة فقط.",
+ "Your node could be here.": "يمكن أن تكون عقدتك هنا.",
+ "Mining alerts": "تنبيهات التعدين",
+ "Network growth": "نمو الشبكة"
 }

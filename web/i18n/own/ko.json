@@ -395,5 +395,9 @@
  "Price": "가격",
  "Inflation": "인플레이션",
  "Loading…": "불러오는 중…",
- "No data": "데이터 없음"
+ "No data": "데이터 없음",
+ "Approximate on purpose: country level only.": "의도적으로 대략적: 국가까지만.",
+ "Your node could be here.": "여기에 당신의 노드를.",
+ "Mining alerts": "채굴 알림",
+ "Network growth": "네트워크 성장"
 }

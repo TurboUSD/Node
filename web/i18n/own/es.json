@@ -395,5 +395,9 @@
  "Price": "Precio",
  "Inflation": "Inflación",
  "Loading…": "Cargando…",
- "No data": "Sin datos"
+ "No data": "Sin datos",
+ "Approximate on purpose: country level only.": "Aproximado a propósito: solo el país.",
+ "Your node could be here.": "Tu nodo podría estar aquí.",
+ "Mining alerts": "Avisos de minado",
+ "Network growth": "Crecimiento"
 }

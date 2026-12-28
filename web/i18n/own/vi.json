@@ -395,5 +395,9 @@
  "Price": "Giá",
  "Inflation": "Lạm phát",
  "Loading…": "Đang tải…",
- "No data": "Không có dữ liệu"
+ "No data": "Không có dữ liệu",
+ "Approximate on purpose: country level only.": "Cố ý ước chừng: chỉ theo quốc gia.",
+ "Your node could be here.": "Node của bạn có thể ở đây.",
+ "Mining alerts": "Cảnh báo đào",
+ "Network growth": "Tăng trưởng mạng"
 }

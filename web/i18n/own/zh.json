@@ -395,5 +395,9 @@
  "Price": "价格",
  "Inflation": "通胀",
  "Loading…": "加载中…",
- "No data": "无数据"
+ "No data": "无数据",
+ "Approximate on purpose: country level only.": "有意模糊：仅显示国家。",
+ "Your node could be here.": "这里可以是你的节点。",
+ "Mining alerts": "挖矿提醒",
+ "Network growth": "网络增长"
 }
