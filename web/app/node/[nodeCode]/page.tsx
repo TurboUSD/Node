@@ -302,7 +302,7 @@ function Stat({ label, value, color }: { label: string; value: string; color: st
 }
 
 const s: Record<string, React.CSSProperties> = {
-  page:   { maxWidth: 560, margin: '0 auto', padding: '20px 16px 60px', minHeight: '50vh', background: C.bg, color: C.text, fontFamily: 'var(--tc-sans)' },
+  page:   { maxWidth: 560, margin: '0 auto', padding: '20px 16px 60px', minHeight: '50vh', color: C.text, fontFamily: 'var(--tc-sans)' },
   header: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 },
   back:   { color: '#c5c5c5', textDecoration: 'none', fontSize: 14, whiteSpace: 'nowrap' },
   card:   { background: C.card, border: `1px solid ${C.border}`, borderRadius: 14, padding: 22 },

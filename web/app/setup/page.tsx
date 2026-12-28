@@ -377,7 +377,7 @@ function Step({ icon, text }: { icon: string; text: string }) {
 }
 
 const s: Record<string, React.CSSProperties> = {
-  root:    { minHeight: '70vh', background: C.bg, color: C.text, fontFamily: 'var(--tc-sans)' },
+  root:    { minHeight: '70vh', color: C.text, fontFamily: 'var(--tc-sans)' },
   content: { maxWidth: 680, margin: '0 auto', padding: '32px 20px 80px' },
 
   header: {

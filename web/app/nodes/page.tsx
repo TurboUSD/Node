@@ -278,7 +278,7 @@ function MobileList({ rows, onOpen }: { rows: NodeRow[]; onOpen: (code: string) 
 }
 
 const s: Record<string, React.CSSProperties> = {
-  root:    { minHeight: '70vh', background: C.bg, color: C.text, fontFamily: 'var(--tc-sans)' },
+  root:    { minHeight: '70vh', color: C.text, fontFamily: 'var(--tc-sans)' },
   header: {
     display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
     width: '100%', maxWidth: 992, margin: '0 auto', padding: '20px 16px 0', boxSizing: 'border-box',

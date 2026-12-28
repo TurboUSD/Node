@@ -59,7 +59,7 @@ export default function MyNodePage() {
   }
 
   return (
-    <main style={{ minHeight: '70vh', background: C.bg, color: C.text, fontFamily: 'var(--tc-sans)' }}>
+    <main style={{ minHeight: '70vh', color: C.text, fontFamily: 'var(--tc-sans)' }}>
       <div style={{ maxWidth: 560, margin: '0 auto', padding: '32px 16px 80px' }}>
         <h1 className="tc-display" style={{ fontSize: 30, lineHeight: 1.06, margin: '0 0 18px' }}>My node</h1>
 

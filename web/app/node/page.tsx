@@ -138,8 +138,7 @@ export default function NodeProductPage() {
 
       <main className="tc-chrome">
         {/* ── Hero ── */}
-        <section className="relative overflow-hidden border-b border-line pb-14 pt-10 sm:pb-20 sm:pt-16">
-          <div className="grid-bg absolute inset-0" aria-hidden />
+        <section className="relative overflow-hidden pb-14 pt-10 sm:pb-20 sm:pt-16">
           <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,30rem)] lg:items-center lg:gap-12">
             <div className="min-w-0">
               <p className="eyebrow eyebrow--turbo">Real hardware · Unstable signal</p>
@@ -265,7 +264,7 @@ export default function NodeProductPage() {
         </Block>
 
         {/* ── Final CTA ── */}
-        <section className="border-t border-line">
+        <section>
           <div className="mx-auto max-w-7xl px-4 py-16 text-center sm:px-6 sm:py-24">
             <h2 className="display fit-line text-[1.45rem] leading-[1.15] sm:text-[2.3rem] lg:text-[2.75rem]" data-fit-min="13">
               Ready to put one on your desk?
@@ -303,7 +302,7 @@ function Buttons({ className = '' }: { className?: string }) {
 
 function Block({ eyebrow, title, accent, intro, children }: { eyebrow: string; title: string; accent: string; intro?: string; children: ReactNode }) {
   return (
-    <section className="border-t border-line first-of-type:border-t-0">
+    <section>
       <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-24">
         <div className="max-w-3xl">
           <p className="eyebrow eyebrow--turbo">{eyebrow}</p>

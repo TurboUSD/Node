@@ -273,7 +273,7 @@ function Row({ label, value, mono, color, hint }: {
 // ── Styles ─────────────────────────────────────────────────────────────────────
 
 const s: Record<string, React.CSSProperties> = {
-  root:    { minHeight: '70vh', background: C.bg, color: C.text, fontFamily: 'var(--tc-sans)' },
+  root:    { minHeight: '70vh', color: C.text, fontFamily: 'var(--tc-sans)' },
   content: { maxWidth: 640, margin: '0 auto', padding: '28px 20px 80px' },
 
   header: {

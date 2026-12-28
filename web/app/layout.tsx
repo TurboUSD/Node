@@ -47,7 +47,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         {/* on every page: turbousd.com's header, with this site's own sections under it, and its footer */}
         <SiteHeader />
-        {children}
+        <div className="tn-page">
+          <div className="tn-grid" aria-hidden />
+          {children}
+        </div>
         <SiteFooter />
       </body>
     </html>

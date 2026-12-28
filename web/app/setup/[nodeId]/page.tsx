@@ -332,7 +332,7 @@ export default function NodeSetupPage({ params }: { params: { nodeId: string } }
 
   return (
     <div style={s.root} className="tn-set">
-      <style>{CSS}</style>
+      <style dangerouslySetInnerHTML={{ __html: CSS }} />
       <div style={s.content}>
         <NodeCard
           node={stats
@@ -1699,7 +1699,7 @@ function NftPinlistEditor({ items, onChange }: { items: PinItem[]; onChange: (it
 
 function Centered({ children }: { children: React.ReactNode }) {
   return (
-    <div style={{ minHeight: '70vh', background: C.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'var(--tc-sans)' }}>
+    <div style={{ minHeight: '70vh', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'var(--tc-sans)' }}>
       <p style={{ color: C.muted, padding: 24, textAlign: 'center' }}>{children}</p>
     </div>
   )
@@ -1707,7 +1707,7 @@ function Centered({ children }: { children: React.ReactNode }) {
 
 // ── Styles ────────────────────────────────────────────────────────────────────
 const s: Record<string, React.CSSProperties> = {
-  root:    { minHeight: '70vh', background: C.bg, color: C.text, fontFamily: 'var(--tc-sans)' },
+  root:    { minHeight: '70vh', color: C.text, fontFamily: 'var(--tc-sans)' },
   content: { maxWidth: 560, margin: '0 auto', padding: '24px 16px 60px' },
   panel:   { background: C.card, border: `1px solid ${C.border}`, borderRadius: 14, padding: 16 },
   steps:   { margin: 0, paddingInlineStart: 18, display: 'grid', gap: 8, fontSize: 14, lineHeight: 1.5, color: '#c5c5c5' },

@@ -468,7 +468,8 @@ export default function NetworkPage() {
       <div className="tn-duo">
       <NodeMap nodes={nodes} favs={favs} onSelect={setSelectedNode} />
 
-        {/* ── Nodes Online ── */}
+        {/* ── Nodes Online, and under them, down to the foot of the map, how the network grew ── */}
+        <div className="tn-side">
         <section style={s.section}>
           <h2 style={s.sectionTitle}>
             Nodes online
@@ -481,12 +482,11 @@ export default function NetworkPage() {
             ))}</div>
           }
         </section>
-      </div>
-
-        {/* ── Network growth sparkline ── */}
         {weeklyGrowth.length > 1 && (
           <NetworkGrowthSparkline data={weeklyGrowth} totalNodes={nodes.length} />
         )}
+        </div>
+      </div>
 
         {/* ── Leaderboard ── */}
         <section style={{ ...s.section, marginBottom: 0 }}>
@@ -597,7 +597,7 @@ export default function NetworkPage() {
         </div>
       )}
 
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         @keyframes blockIn {
           from { transform: translateX(48px); opacity: 0; }
           to   { transform: translateX(0);    opacity: 1; }
@@ -627,11 +627,17 @@ export default function NetworkPage() {
         @media (min-width: 900px) {
           .tn-lane { max-width: 992px; margin: 0 auto; padding: 0 8px; }
           .tusd-lane { max-width: calc(100% - 150px) !important; mask-image: linear-gradient(90deg, transparent, #000 48px); }
-          .tn-duo { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 24px; align-items: start; }
-          .tn-online { max-height: 330px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #333 transparent; }
+          .tn-duo { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 24px; align-items: stretch; }
+          .tn-side { display: flex; flex-direction: column; }
+          .tn-side > section:first-child { margin-bottom: 18px !important; }
+          .tn-growth { flex: 1; display: flex; flex-direction: column; min-height: 130px; }
+          .tn-growth > h2 { margin-bottom: 10px !important; }
+          .tn-growth-card { flex: 1; display: flex; flex-direction: column; min-height: 88px; }
+          .tn-growth-card > svg { flex: 1; min-height: 0; }
+          .tn-online { max-height: 188px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #333 transparent; }
         }
         @media (min-width: 720px) { .tn-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-      `}</style>
+      ` }} />
     </div>
   )
 }
@@ -1097,12 +1103,12 @@ function NetworkGrowthSparkline({ data, totalNodes }: {
   const first = data[0]?.week ? new Date(data[0].week + 'T00:00:00Z').toLocaleDateString('en-GB', { month: 'short', year: '2-digit' }) : ''
 
   return (
-    <section style={{ ...s.section, marginBottom: 28 }}>
+    <section style={s.section} className="tn-growth">
       <h2 style={s.sectionTitle}>
         Network growth
         <span style={s.count}>{totalNodes} total</span>
       </h2>
-      <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 10, padding: '14px 16px 10px' }}>
+      <div className="tn-growth-card" style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 10, padding: '14px 16px 10px' }}>
         <svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none">
           <defs>
             <linearGradient id="sg" x1="0" y1="0" x2="0" y2="1">
@@ -1111,7 +1117,7 @@ function NetworkGrowthSparkline({ data, totalNodes }: {
             </linearGradient>
           </defs>
           <polygon points={`0,${H} ${pts} ${W},${H}`} fill="url(#sg)" />
-          <polyline points={pts} fill="none" stroke={C.green} strokeWidth="2" strokeLinejoin="round" />
+          <polyline points={pts} fill="none" stroke={C.green} strokeWidth="2" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
         </svg>
         <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 6 }}>
           <span style={{ fontSize: 10, color: C.muted }}>{first}</span>
@@ -1482,7 +1488,7 @@ function FavTag({ fav }: { fav: FavProject }) {
 const NEXT_PILL_H = 40
 
 const s: Record<string, React.CSSProperties> = {
-  root: { minHeight: '70vh', background: C.bg, color: C.text, fontFamily: 'var(--tc-sans)' },
+  root: { minHeight: '70vh', color: C.text, fontFamily: 'var(--tc-sans)' },
 
   // Next-block countdown: a pill centred over the block strip, not a bar of its own
   nextPill: {
