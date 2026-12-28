@@ -397,30 +397,11 @@ export default function NetworkPage() {
   return (
     <div style={s.root}>
 
-      {/* ── What this is, in turbousd.com's own classes (components/tusd-chrome) ── */}
-      <div className="tc-chrome">
-        <section className="relative overflow-hidden pb-8 pt-10 sm:pb-10 sm:pt-14">
-          <div className="grid-bg absolute inset-0" aria-hidden />
-          <div className="relative mx-auto max-w-[992px] px-4 sm:flex sm:items-end sm:justify-between sm:gap-10">
-            <div className="min-w-0">
-              <p className="eyebrow eyebrow--turbo">₸USD Network</p>
-              <h1 className="display mt-3 text-[2rem] leading-[1.06] sm:text-5xl">
-                Nodes on real desks, <span className="turbo-text -mb-[0.15em] block pb-[0.15em]">mining ₸USD live.</span>
-              </h1>
-              <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-ink-2 sm:text-base">
-                Every hour the network opens a block and one online node wins it.
-              </p>
-            </div>
-            <div className="btn-row mt-6 shrink-0 sm:mt-0">
-              <Link href="/my-node" className="tcx-btn tcx-btn--ghost">Find my node</Link>
-              <Link href="/node" className="tcx-btn tcx-btn--primary">Get a node</Link>
-            </div>
-          </div>
-        </section>
-      </div>
+      {/* the bar above already says Network: the page opens on the blocks, and its heading is for search and screen readers */}
+      <h1 className="tn-sr">₸USD Network: nodes on real desks, mining ₸USD live</h1>
 
       {status !== 'ok' ? (
-        <div style={{ ...s.content, paddingTop: 0 }}><NetworkState state={status} onRetry={refresh} /></div>
+        <div style={s.content}><NetworkState state={status} onRetry={refresh} /></div>
       ) : (<>
 
 
@@ -478,6 +459,10 @@ export default function NetworkPage() {
 
       {/* ── Get notified banner ── */}
       <GetNotifiedBanner />
+      <div className="tc-btn-row tn-cta">
+        <Link href="/my-node" className="tc-btn tc-btn--ghost">Find my node</Link>
+        <Link href="/node" className="tc-btn tc-btn--primary">Get a node</Link>
+      </div>
 
       {/* ── Node map, and beside it on a computer who is online ── */}
       <div className="tn-duo">
@@ -623,6 +608,21 @@ export default function NetworkPage() {
           to   { transform: translateX(-50%); }
         }
         .tn-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .tn-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+        .tn-cta { justify-content: center; margin: 0 0 40px; }
+        /* the alerts: on a phone the message and its button share the last line, on a computer the button stands at the end */
+        .tn-alert { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; }
+        .tn-alert-t { grid-column: 1 / -1; font-size: 15px; font-weight: 600; line-height: 1.3; padding-right: 22px; }
+        .tn-alert-m { grid-column: 1 / -1; margin-top: 3px; font-size: 13px; color: #c5c5c5; }
+        .tn-alert-c { justify-self: start; margin-top: 10px; padding: 7px 10px; border-radius: 7px; background: #000; border: 1px solid rgba(255,255,255,0.14); font-size: 12px; white-space: nowrap; }
+        .tn-alert-b { margin-top: 10px; }
+        @media (min-width: 640px) {
+          .tn-alert { grid-template-columns: auto auto minmax(0, 1fr); column-gap: 8px; }
+          .tn-alert-m { grid-column: 1; }
+          .tn-alert-c { grid-column: 2; margin-top: 3px; padding: 2px 7px; }
+          .tn-alert-b { grid-column: 3; grid-row: 1 / span 2; justify-self: end; margin: 0 24px 0 0; }
+          .tn-alert-t { grid-column: 1 / span 2; }
+        }
         .tn-map { height: clamp(220px, 46vw, 300px); }
         @media (min-width: 900px) {
           .tn-lane { max-width: 992px; margin: 0 auto; padding: 0 8px; }
@@ -831,20 +831,17 @@ function GetNotifiedBanner() {
   }
   if (dismissed) return null
   return (
-    <div style={s.notifBanner}>
+    <div style={s.notifBanner} className="tn-alert">
       {/* Dismiss pinned to the corner so it doesn't eat a column of width */}
       <button
         onClick={dismiss}
         style={{ position: 'absolute', top: 6, right: 8, background: 'none', border: 'none', color: C.muted, cursor: 'pointer', fontSize: 13, padding: 2, lineHeight: 1 }}
         aria-label="Dismiss"
       >✕</button>
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 15, fontWeight: 600, color: C.text }}>Mining alerts on Telegram</div>
-        <div style={{ fontSize: 13, color: '#c5c5c5', marginTop: 3, lineHeight: 1.5 }}>
-          Send the bot this message: <code style={{ background: '#000', padding: '2px 6px', borderRadius: 5, fontSize: 12, whiteSpace: 'nowrap' }}>/mynode YOUR_CODE</code>
-        </div>
-      </div>
-      <a href="https://t.me/ami9000_bot" target="_blank" rel="noreferrer" className="tc-btn tc-btn--ghost tc-btn--sm" style={{ flexShrink: 0, marginRight: 22 }}>
+      <div className="tn-alert-t">Mining alerts on Telegram</div>
+      <div className="tn-alert-m">Send the bot this message:</div>
+      <code className="tn-alert-c" translate="no">/mynode YOUR_CODE</code>
+      <a href="https://t.me/ami9000_bot" target="_blank" rel="noreferrer" className="tc-btn tc-btn--ghost tc-btn--sm tn-alert-b">
         Open bot
       </a>
     </div>
@@ -1541,9 +1538,9 @@ const s: Record<string, React.CSSProperties> = {
   // Get notified banner — inside content div, matches content width automatically
   notifBanner: {
     position: 'relative',                 // anchors the corner ✕
-    display: 'flex', alignItems: 'center', gap: 14, padding: '14px 16px',
+    padding: '14px 16px',
     background: C.card, border: `1px solid ${C.border}`, borderRadius: 14,
-    marginBottom: 40,
+    marginBottom: 20,
   },
 
   // Content

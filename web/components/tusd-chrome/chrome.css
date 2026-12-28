@@ -610,9 +610,6 @@
 .tc-chrome .max-w-\[22\.25rem\] {
     max-width: 22.25rem;
   }
-.tc-chrome .max-w-\[1112px\] {
-    max-width: 1112px;
-  }
 .tc-chrome .max-w-md {
     max-width: var(--container-md);
   }
@@ -1126,9 +1123,6 @@
   }
 .tc-chrome .pb-1\.5 {
     padding-bottom: calc(var(--spacing) * 1.5);
-  }
-.tc-chrome .pb-8 {
-    padding-bottom: calc(var(--spacing) * 8);
   }
 .tc-chrome .pb-14 {
     padding-bottom: calc(var(--spacing) * 14);
@@ -1708,9 +1702,6 @@
     .tc-chrome .sm\:mx-6 {
       margin-inline: calc(var(--spacing) * 6);
     }
-    .tc-chrome .sm\:mt-0 {
-      margin-top: 0px;
-    }
     .tc-chrome .sm\:mt-10 {
       margin-top: calc(var(--spacing) * 10);
     }
@@ -1762,12 +1753,6 @@
     .tc-chrome .sm\:grid-cols-2 {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
-    .tc-chrome .sm\:items-end {
-      align-items: flex-end;
-    }
-    .tc-chrome .sm\:justify-between {
-      justify-content: space-between;
-    }
     .tc-chrome .sm\:gap-1\.5 {
       gap: calc(var(--spacing) * 1.5);
     }
@@ -1779,9 +1764,6 @@
     }
     .tc-chrome .sm\:gap-9 {
       gap: calc(var(--spacing) * 9);
-    }
-    .tc-chrome .sm\:gap-10 {
-      gap: calc(var(--spacing) * 10);
     }
     .tc-chrome .sm\:p-6 {
       padding: calc(var(--spacing) * 6);
@@ -1807,9 +1789,6 @@
     .tc-chrome .sm\:py-24 {
       padding-block: calc(var(--spacing) * 24);
     }
-    .tc-chrome .sm\:pt-14 {
-      padding-top: calc(var(--spacing) * 14);
-    }
     .tc-chrome .sm\:pt-16 {
       padding-top: calc(var(--spacing) * 16);
     }
@@ -1818,9 +1797,6 @@
     }
     .tc-chrome .sm\:pr-5 {
       padding-right: calc(var(--spacing) * 5);
-    }
-    .tc-chrome .sm\:pb-10 {
-      padding-bottom: calc(var(--spacing) * 10);
     }
     .tc-chrome .sm\:pb-20 {
       padding-bottom: calc(var(--spacing) * 20);
