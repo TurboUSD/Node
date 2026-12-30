@@ -250,7 +250,7 @@ export default function NodeProductPage() {
                 <Stat label="Total nodes" value={nodes.length.toLocaleString('en-US')} />
                 <Stat label="Online now" value={onlineCount.toLocaleString('en-US')} live />
                 <Stat label="Blocks mined" value={totalBlocks.toLocaleString('en-US')} />
-                <Stat label="Mined so far" value={`₸${Math.round(totalTusd).toLocaleString('en-US')}`} />
+                <Stat label="Mined so far" value={`₸\u200a${Math.round(totalTusd).toLocaleString('en-US')}`} />
               </dl>
               <div className="mt-6">
                 <BlocksStrip mined={minedOldestFirst} pending={pendingBlock} circlePct={circlePct} minsLeft={minsLeft} />

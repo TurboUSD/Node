@@ -95,10 +95,6 @@ export default function BlocksPage() {
 
   return (
     <div style={s.root}>
-      <header style={s.header}>
-        <a href="/" style={s.back}>← Network</a>
-      </header>
-
       <div style={s.content}>
         <div style={s.titleRow}>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
@@ -148,7 +144,7 @@ function DesktopTable({ rows }: { rows: BlockRow[] }) {
           <div style={{ ...s.td, ...s.cBlock, color: C.blue, fontWeight: 700 }}>#{b.block_number}</div>
           <div style={{ ...s.td, ...s.cTime, color: C.muted }}>{b.mined_at ? timeSince(b.mined_at) : '—'}</div>
           <div style={{ ...s.td, ...s.cWinner, ...s.ellip }}>{winnerLabel(b)}</div>
-          <div style={{ ...s.td, ...s.cReward, color: C.green, fontWeight: 700 }}>₸{b.reward_tusd}</div>
+          <div style={{ ...s.td, ...s.cReward, color: C.green, fontWeight: 700 }}>{`₸\u200a${b.reward_tusd}`}</div>
           <div style={{ ...s.td, ...s.cCand, color: C.muted }}>{b.candidates_count ?? '—'}</div>
           <div style={{ ...s.td, ...s.cRand, ...s.ellip, color: C.muted, fontFamily: 'var(--tc-mono)' }}>{shortHash(b.randomness_source)}</div>
         </a>
@@ -164,7 +160,7 @@ function MobileList({ rows }: { rows: BlockRow[] }) {
         <a key={b.block_number} href={`/block/${b.block_number}`} style={s.mCard}>
           <div style={s.mTop}>
             <span style={{ color: C.blue, fontWeight: 700, fontSize: 15 }}>#{b.block_number}</span>
-            <span style={{ color: C.green, fontWeight: 700, fontSize: 14 }}>₸{b.reward_tusd}</span>
+            <span style={{ color: C.green, fontWeight: 700, fontSize: 14 }}>{`₸\u200a${b.reward_tusd}`}</span>
           </div>
           <div style={{ ...s.ellip, color: C.text, fontSize: 13, marginTop: 4 }}>{winnerLabel(b)}</div>
           <div style={s.mMeta}>
@@ -180,11 +176,6 @@ function MobileList({ rows }: { rows: BlockRow[] }) {
 
 const s: Record<string, React.CSSProperties> = {
   root:    { minHeight: '70vh', color: C.text, fontFamily: 'var(--tc-sans)' },
-  header: {
-    display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
-    width: '100%', maxWidth: 932, margin: '0 auto', padding: '20px 16px 0', boxSizing: 'border-box',
-  },
-  back:    { color: '#c5c5c5', textDecoration: 'none', fontSize: 14, whiteSpace: 'nowrap' },
   logo:    { fontSize: 16, fontWeight: 'bold', color: C.text },
   content: { maxWidth: 900, margin: '0 auto', padding: '24px 16px 80px' },
 

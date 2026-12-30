@@ -110,7 +110,7 @@ export default function NodeOverlay({ nodeCode, onClose }: { nodeCode: string; o
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
                   <StatusDot online={!!node.is_online} size={9} />
                   <span translate="no" style={{ margin: 0, fontWeight: 'bold', lineHeight: 1.25, fontSize: headSize(name, 21, 260), minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</span>
-                  {node.is_verified ? <VerifiedBadge size={17} /> : <UnverifiedBadge size={14} />}
+                  {node.is_verified ? <VerifiedBadge size={15} /> : <UnverifiedBadge size={14} />}
                   {node.is_genesis && <GenesisBadge size={16} />}
                 </div>
                 {(() => {
@@ -137,7 +137,7 @@ export default function NodeOverlay({ nodeCode, onClose }: { nodeCode: string; o
             {node.bio && <p translate="no" style={{ color: C.text, fontSize: 15, lineHeight: 1.7, margin: '0 0 20px' }}>{node.bio}</p>}
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-              <Stat label="Earned" value={`₸${node.total_tusd_earned.toLocaleString('en-US', { maximumFractionDigits: 2 })}`} color={C.statVal} />
+              <Stat label="Earned" value={`₸\u200a${node.total_tusd_earned.toLocaleString('en-US', { maximumFractionDigits: 2 })}`} color={C.statVal} />
               <Stat label="Blocks" value={String(node.blocks_won)} color={C.statVal} />
               <Stat label="Uptime" value={fmtUptime(totalUptime)} color={C.statVal} />
               <Stat label="Since" value={joinDate(node.created_at)} color={C.statVal} />

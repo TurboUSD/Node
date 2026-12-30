@@ -162,10 +162,6 @@ export default function NodesPage() {
       {/* Soft "alive" pulse for online dots (matches the device footer dot). */}
       <style>{`@keyframes tgNodePulse{0%,100%{opacity:1}50%{opacity:.5}}${TOOLS_CSS}`}</style>
 
-      <header style={s.header}>
-        <a href="/" style={s.back}>← Network</a>
-      </header>
-
       <div style={s.content}>
         <div style={s.titleRow}>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
@@ -228,7 +224,7 @@ export default function NodesPage() {
 function Badges({ n }: { n: NodeRow }) {
   return (
     <>
-      {n.is_verified ? <VerifiedBadge size={15} /> : <UnverifiedBadge size={12} />}
+      {n.is_verified ? <VerifiedBadge size={13} /> : <UnverifiedBadge size={12} />}
       {n.is_genesis && <GenesisBadge size={13} />}
     </>
   )
@@ -253,7 +249,7 @@ function DesktopTable({ rows, onOpen }: { rows: NodeRow[]; onOpen: (code: string
             <span translate="no" style={{ ...s.ellip, fontWeight: 600, fontSize: nameSize(nameOf(n), 13, 30, 0.85) }}>{nameOf(n)}</span>
             <Badges n={n} />
           </div>
-          <div style={{ ...s.td, ...s.cNum, color: C.green, fontWeight: 700 }}>{`₸${n.total_tusd_earned.toLocaleString('en-US', { maximumFractionDigits: 2 })}`}</div>
+          <div style={{ ...s.td, ...s.cNum, color: C.green, fontWeight: 700 }}>{`₸\u200a${n.total_tusd_earned.toLocaleString('en-US', { maximumFractionDigits: 2 })}`}</div>
           <div style={{ ...s.td, ...s.cNum, color: C.statVal }}>{n.blocks_won}</div>
           <div style={{ ...s.td, ...s.cNum, color: C.statVal }}>{fmtUptime(uptimeOf(n))}</div>
           <div style={{ ...s.td, ...s.cSince, color: C.muted }}>{joinDate(n.created_at)}</div>
@@ -291,11 +287,6 @@ function MobileList({ rows, onOpen }: { rows: NodeRow[]; onOpen: (code: string) 
 
 const s: Record<string, React.CSSProperties> = {
   root:    { minHeight: '70vh', color: C.text, fontFamily: 'var(--tc-sans)' },
-  header: {
-    display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
-    width: '100%', maxWidth: 932, margin: '0 auto', padding: '20px 16px 0', boxSizing: 'border-box',
-  },
-  back:    { color: '#c5c5c5', textDecoration: 'none', fontSize: 14, whiteSpace: 'nowrap' },
   logo:    { fontSize: 16, fontWeight: 'bold', color: C.text },
   content: { maxWidth: 900, margin: '0 auto', padding: '24px 16px 80px' },
 

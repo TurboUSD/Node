@@ -116,13 +116,6 @@ export default function BlockPage({ params }: { params: { blockNumber: string } 
 
   return (
     <div style={s.root}>
-      {/* Header */}
-      <header style={s.header}>
-        <a href="/" style={s.back}>← Network</a>
-        <span style={s.logo}>Block #{isNaN(blockNum) ? '?' : blockNum}</span>
-        <div style={{ width: 100 }} />
-      </header>
-
       <div style={s.content}>
         {loading ? (
           <p style={s.dim}>Loading…</p>
@@ -143,6 +136,7 @@ export default function BlockPage({ params }: { params: { blockNumber: string } 
           <>
             {/* Status badge */}
             <div style={s.statusRow}>
+              <h1 style={s.logo}>Block #{blockNum}</h1>
               <span style={s.minedBadge}>⛏ Mined</span>
               <span style={s.dim}>{timeSince(block.mined_at)}</span>
             </div>
@@ -270,12 +264,7 @@ const s: Record<string, React.CSSProperties> = {
   root:    { minHeight: '70vh', color: C.text, fontFamily: 'var(--tc-sans)' },
   content: { maxWidth: 640, margin: '0 auto', padding: '28px 20px 80px' },
 
-  header: {
-    display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
-    width: '100%', maxWidth: 680, margin: '0 auto', padding: '20px 20px 0', boxSizing: 'border-box',
-  },
-  back: { color: '#c5c5c5', textDecoration: 'none', fontSize: 14, whiteSpace: 'nowrap' },
-  logo: { fontSize: 16, fontWeight: 'bold', color: C.text },
+  logo: { fontSize: 22, fontWeight: 600, letterSpacing: '-0.02em', lineHeight: 1.1, margin: 0, color: C.text },
 
   statusRow:   { display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 },
   minedBadge:  { background: `${C.green}18`, border: `1px solid ${C.green}40`, color: C.green, fontSize: 12, fontWeight: 'bold', padding: '4px 10px', borderRadius: 20 },

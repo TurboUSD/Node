@@ -7,7 +7,7 @@ import Link from 'next/link'
 import { supabase } from '@/lib/supabase'
 import { NodePfp, StatusDot, cleanHandle, fmtTusd, headSize, nameSize, pfpSources, ScrollList } from '@/components/NodeBits'
 import NetworkState from '@/components/NetworkState'
-import { GenesisBadge, LocationModal, LocationNote, UnverifiedBadge, VerifiedBadge } from '@/components/NodeBadges'
+import { Check, checkSvg, GenesisBadge, LocationModal, LocationNote, UnverifiedBadge, VerifiedBadge } from '@/components/NodeBadges'
 
 // ── Brand tokens ──────────────────────────────────────────────────────────────
 const C = {
@@ -455,7 +455,7 @@ export default function NetworkPage() {
           <Stat label="Online now"  value={onlineCount.toLocaleString('en-US')} live />
           <Stat label="Verified"    value={verifiedCount.toLocaleString('en-US')} check />
         </div>
-        <div style={s.stat}><Stat label="Mined so far" value={`₸${Math.round(minedTusd).toLocaleString('en-US')}`} /></div>
+        <div style={s.stat}><Stat label="Mined so far" value={`₸\u200a${Math.round(minedTusd).toLocaleString('en-US')}`} /></div>
         <Growth trend={weeklyGrowth.map(w => w.total)} />
       </dl>
 
@@ -743,7 +743,7 @@ function Stat({ label, value, live = false, check = false }: { label: string; va
       <dt style={{ fontSize: 12.5, color: C.muted, display: 'flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }}>
         {live && <span style={{ width: 6, height: 6, borderRadius: '50%', background: C.green, flexShrink: 0 }} />}
         {/* the tick of the nodes' own cards */}
-        {check && <span aria-hidden style={{ fontSize: 11, lineHeight: 1, color: '#1d9bf0', fontWeight: 700, flexShrink: 0 }}>✓</span>}
+        {check && <Check size={12} />}
         {label}
       </dt>
       <dd style={{ margin: '5px 0 0', fontSize: 26, fontWeight: 600, lineHeight: 1.2, color: C.text, fontFamily: 'var(--tc-mono)', fontVariantNumeric: 'tabular-nums' }}>{value}</dd>
@@ -887,7 +887,7 @@ function NodeMap({ nodes, favs, onSelect }: { nodes: NodeRow[]; favs: Record<str
               <div style="display:flex;align-items:center;gap:8px;margin-bottom:3px">
                 <span style="width:8px;height:8px;border-radius:50%;background:${online ? '#43e397' : '#444'};flex-shrink:0${online ? ';animation:tgNodePulse 2.4s ease-in-out infinite' : ''}"></span>
                 <span translate="no" style="font-weight:700;font-size:${nameSize(node.display_name || node.node_code, 14, 16)}px;color:#e8e8e8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(node.display_name || node.node_code)}</span>
-                ${node.is_verified ? '<span style="font-size:11px;color:#5b8dee;flex-shrink:0">✓</span>' : ''}
+                ${node.is_verified ? checkSvg(12) : ''}
                 ${favTag}
               </div>
               ${line2}
@@ -1082,7 +1082,7 @@ function OnlineNodeCard({ node, onClick, wide }: { node: NodeRow; onClick: () =>
           <StatusDot online={node.is_online} />
           <span translate="no" style={{ ...s.nodeName, color: C.text, minWidth: 0, fontSize: nameSize(name, 15, wide ? 20 : 15) }}>{name}</span>
           {node.is_verified
-            ? <span style={{ fontSize: 11, color: '#1d9bf0', fontWeight: 700 }}>✓</span>
+            ? <Check size={12} />
             : <UnverifiedBadge size={11} />}
           {node.is_genesis && <GenesisBadge size={11} />}
           {node.display_name && <span style={{ ...s.nodeCode, marginLeft: 2, flexShrink: 0 }}>#{node.node_code}</span>}
@@ -1129,7 +1129,7 @@ function LeaderColumn({ title, nodes, right, onSelect }: {
                 {node.display_name || `Node #${node.node_code}`}
               </span>
               {node.is_verified
-                ? <span style={{ fontSize: 10, color: '#1d9bf0', fontWeight: 700, flexShrink: 0 }}>✓</span>
+                ? <Check size={11} />
                 : <UnverifiedBadge size={10} />}
               {node.is_genesis  && <span style={{ fontSize: 10, flexShrink: 0 }}>⚡</span>}
             </div>
@@ -1226,7 +1226,7 @@ function NodeRowCard({ node, right, prefix, onClick }: {
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
           <StatusDot online={node.is_online} size={7} />
           <span translate="no" style={{ ...s.nodeName, minWidth: 0, fontSize: nameSize(name, 15, 11.5) }}>{name}</span>
-          {node.is_verified ? <span style={{ ...s.verifiedBadge, marginLeft: 0 }}>✓</span> : <UnverifiedBadge size={11} />}
+          {node.is_verified ? <Check size={12} /> : <UnverifiedBadge size={11} />}
           {node.is_genesis  && <span style={{ ...s.genesisBadge, marginLeft: 0 }}>⚡</span>}
         </div>
         {/* Leaderboard cards show the LOCATION (not the bio), left-aligned
@@ -1282,7 +1282,7 @@ function NodeDetail({ node, fav, onClose }: { node: NodeRow; fav?: FavProject; o
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
               <StatusDot online={!!node.is_online} size={9} />
               <span translate="no" style={{ margin: 0, fontWeight: 'bold', lineHeight: 1.25, fontSize: headSize((node.display_name || `Node #${node.node_code}`), 19, 260), minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{(node.display_name || `Node #${node.node_code}`)}</span>
-              {node.is_verified ? <VerifiedBadge size={17} /> : <UnverifiedBadge size={14} />}
+              {node.is_verified ? <VerifiedBadge size={15} /> : <UnverifiedBadge size={14} />}
               {node.is_genesis && <GenesisBadge size={16} />}
             </div>
             {(() => {
@@ -1315,7 +1315,7 @@ function NodeDetail({ node, fav, onClose }: { node: NodeRow; fav?: FavProject; o
         {/* Stats grid — all four values share ONE muted-white colour (the old
             per-tier green/blue/yellow made the row look random). */}
         <div style={s.detailGrid}>
-          <DetailStat label="Total earned" value={`₸${node.total_tusd_earned.toLocaleString('en-US', { maximumFractionDigits: 2 })}`} color={C.statVal} />
+          <DetailStat label="Total earned" value={`₸\u200a${node.total_tusd_earned.toLocaleString('en-US', { maximumFractionDigits: 2 })}`} color={C.statVal} />
           <DetailStat label="Blocks won"   value={String(node.blocks_won)}                 color={C.statVal} />
           <DetailStat label="Uptime"
             value={totalUptime(node) > 0 ? fmtUptimeSecs(totalUptime(node)) : '—'}
@@ -1465,7 +1465,6 @@ const s: Record<string, React.CSSProperties> = {
     transition: 'border-color .15s',
   },
   nodeName:     { lineHeight: 1.35, fontSize: 15, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: C.text },
-  verifiedBadge:{ color: C.blue, fontSize: 11, marginLeft: 6, fontWeight: 'normal' },
   genesisBadge: { fontSize: 11, marginLeft: 4 },
   nodeCode:     { color: C.muted, fontSize: 10, marginLeft: 6, fontWeight: 'normal', opacity: 0.85 },
   nodeMeta:     { display: 'flex', gap: 8, fontSize: 13, color: C.muted, marginTop: 2, overflow: 'hidden' },

@@ -114,8 +114,11 @@ function Struck({ size }: { size: number }) {
     </span>
   )
 }
-const Check = ({ size }: { size: number }) => (
-  <span style={{ background: BLUE, color: '#fff', borderRadius: '50%', width: size, height: size, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: size * 0.6, fontWeight: 700 }}>✓</span>
+/** The verified mark, a white tick on a blue disc: the same one in the lists, the cards, the map's popup and the texts. */
+export const checkSvg = (size: number) =>
+  `<svg width="${size}" height="${size}" viewBox="0 0 16 16" aria-hidden="true" style="display:block;flex-shrink:0"><circle cx="8" cy="8" r="8" fill="${BLUE}"/><path d="M4.6 8.3l2.3 2.3 4.5-4.9" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+export const Check = ({ size }: { size: number }) => (
+  <span aria-hidden style={{ display: 'inline-flex', flexShrink: 0 }} dangerouslySetInnerHTML={{ __html: checkSvg(size) }} />
 )
 const VerifySteps = () => (
   <>
@@ -131,20 +134,15 @@ const VerifySteps = () => (
   </>
 )
 
-export function VerifiedBadge({ size = 20 }: { size?: number }) {
+export function VerifiedBadge({ size = 16 }: { size?: number }) {
   const [open, setOpen] = useState(false)
   return (
     <>
       <span
         title="Verified node. Tap to learn more"
         onClick={e => { e.stopPropagation(); e.preventDefault(); setOpen(true) }}
-        style={{
-          background: BLUE, color: '#fff', borderRadius: '50%',
-          width: size, height: size, display: 'inline-flex', alignItems: 'center',
-          justifyContent: 'center', fontSize: size * 0.6, fontWeight: 700,
-          flexShrink: 0, cursor: 'help',
-        }}
-      >✓</span>
+        style={{ display: 'inline-flex', flexShrink: 0, cursor: 'help' }}
+      ><Check size={size} /></span>
       {open && <InfoModal title="Verified node" icon={<Check size={18} />} body={VERIFIED_HELP} onClose={() => setOpen(false)} />}
     </>
   )
@@ -166,7 +164,7 @@ export function UnverifiedBadge({ size = 16 }: { size?: number }) {
   )
 }
 
-export function GenesisBadge({ size = 18 }: { size?: number }) {
+export function GenesisBadge({ size = 16 }: { size?: number }) {
   const [open, setOpen] = useState(false)
   return (
     <>

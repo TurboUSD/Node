@@ -11,6 +11,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { NodePfp, StatusDot, fmtTusd, nameSize } from '@/components/NodeBits'
+import { Check } from '@/components/NodeBadges'
 
 const C = {
   green:   '#43e397',
@@ -119,12 +120,6 @@ export default function CommunityPage({ params }: { params: { key: string } }) {
 
   return (
     <div style={s.root}>
-      <header style={s.header}>
-        <a href="/" style={s.back}>← Network</a>
-        <span style={s.logo}>Community</span>
-        <div style={{ width: 72 }} />
-      </header>
-
       <div style={s.content}>
         {loading ? (
           <p style={s.dim}>Loading…</p>
@@ -213,7 +208,7 @@ function DesktopTable({ rows }: { rows: MemberRow[] }) {
             <NodePfp handle={m.twitter_handle} name={nameLabel(m)} size={26} />
             <StatusDot online={m.is_online} size={7} />
             <span style={{ ...s.ellip, fontWeight: 600 }}>{nameLabel(m)}</span>
-            {m.is_verified && <span style={{ fontSize: 10, color: '#1d9bf0', flexShrink: 0 }}>✓</span>}
+            {m.is_verified && <Check size={11} />}
             {m.country && <span style={{ ...s.ellip, fontSize: 11, color: C.muted }}>{m.country}</span>}
           </div>
           <div style={{ ...s.td, ...s.cBlocks, color: m.blocks_won > 0 ? C.yellow : C.muted, fontWeight: 700 }}>{m.blocks_won}</div>
@@ -235,7 +230,9 @@ function MobileList({ rows }: { rows: MemberRow[] }) {
           <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
             <StatusDot online={m.is_online} size={7} />
-            <span translate="no" style={{ ...s.ellip, fontWeight: 600, fontSize: nameSize(nameLabel(m), 14, 18), flex: 1, minWidth: 0 }}>{nameLabel(m)}</span>
+            <span translate="no" style={{ ...s.ellip, fontWeight: 600, fontSize: nameSize(nameLabel(m), 14, 18), minWidth: 0 }}>{nameLabel(m)}</span>
+            {m.is_verified && <Check size={12} />}
+            <span style={{ flex: 1 }} />
             <span style={{ color: m.blocks_won > 0 ? C.yellow : C.muted, fontWeight: 700, fontSize: 13, flexShrink: 0 }}>{m.blocks_won} blk</span>
           </div>
           <div style={s.mMeta}>
@@ -254,11 +251,6 @@ function MobileList({ rows }: { rows: MemberRow[] }) {
 
 const s: Record<string, React.CSSProperties> = {
   root:    { minHeight: '70vh', color: C.text, fontFamily: 'var(--tc-sans)' },
-  header: {
-    display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
-    width: '100%', maxWidth: 832, margin: '0 auto', padding: '20px 16px 0', boxSizing: 'border-box',
-  },
-  back:    { color: '#c5c5c5', textDecoration: 'none', fontSize: 14, whiteSpace: 'nowrap' },
   logo:    { fontSize: 16, fontWeight: 'bold', color: C.text },
   content: { maxWidth: 800, margin: '0 auto', padding: '24px 16px 80px' },
 

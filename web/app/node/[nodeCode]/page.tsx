@@ -168,11 +168,6 @@ export default function PublicNodePage() {
     <main style={s.page}>
       {/* Soft "alive" pulse for the online dot (matches the device footer dot). */}
       <style>{`@keyframes tgNodePulse{0%,100%{opacity:1}50%{opacity:.5}}`}</style>
-      <header style={s.header}>
-        <a href="/" style={s.back}>← Network</a>
-        <span style={{ fontSize: 13, color: C.muted }}>Node {node.node_code}</span>
-      </header>
-
       <div style={s.card}>
         {/* The owner's picture, as tall as the lines beside it: status, name and badges, then id · country · X. */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: node.bio ? 14 : 18 }}>
@@ -181,7 +176,7 @@ export default function PublicNodePage() {
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
               <StatusDot online={!!stats?.is_online} size={9} />
               <h1 translate="no" style={{ margin: 0, fontWeight: 'bold', lineHeight: 1.25, fontSize: headSize(name, 23, 232), minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</h1>
-              {node.is_verified ? <VerifiedBadge size={17} /> : <UnverifiedBadge size={14} />}
+              {node.is_verified ? <VerifiedBadge size={15} /> : <UnverifiedBadge size={14} />}
               {node.is_genesis && <GenesisBadge size={16} />}
             </div>
             {(() => {
@@ -209,7 +204,7 @@ export default function PublicNodePage() {
 
         {/* Same four cards, order and colours as the overlay card. */}
         <div style={s.statsGrid}>
-          <Stat label="Earned"  value={`₸${(stats?.total_tusd_earned ?? 0).toLocaleString('en-US', { maximumFractionDigits: 2 })}`}    color={C.statVal} />
+          <Stat label="Earned"  value={`₸\u200a${(stats?.total_tusd_earned ?? 0).toLocaleString('en-US', { maximumFractionDigits: 2 })}`}    color={C.statVal} />
           <Stat label="Blocks"  value={String(stats?.blocks_won ?? 0)}                       color={C.statVal} />
           <Stat label="Uptime"  value={fmtUptime(totalUptime)}                               color={C.statVal} />
           <Stat label="Since"   value={joinDate(node.created_at)}                            color={C.statVal} />
@@ -284,8 +279,6 @@ function Stat({ label, value, color }: { label: string; value: string; color: st
 
 const s: Record<string, React.CSSProperties> = {
   page:   { maxWidth: 560, margin: '0 auto', padding: '20px 16px 60px', minHeight: '50vh', color: C.text, fontFamily: 'var(--tc-sans)' },
-  header: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 },
-  back:   { color: '#c5c5c5', textDecoration: 'none', fontSize: 14, whiteSpace: 'nowrap' },
   card:   { background: C.card, border: `1px solid ${C.border}`, borderRadius: 14, padding: 22 },
   badge:  { background: C.blue, color: '#fff', borderRadius: '50%', width: 20, height: 20, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700 },
   statsGrid: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 },

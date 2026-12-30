@@ -79,13 +79,6 @@ export default function SetupPage() {
 
   return (
     <div style={s.root}>
-      {/* Header */}
-      <header style={s.header}>
-        <a href="/" style={s.back}>← Network</a>
-        <span style={s.logoText}>TurboUSD Node Setup</span>
-        <div style={{ width: 80 }} />
-      </header>
-
       <div style={s.content}>
 
         {/* Hero */}
@@ -380,11 +373,6 @@ const s: Record<string, React.CSSProperties> = {
   root:    { minHeight: '70vh', color: C.text, fontFamily: 'var(--tc-sans)' },
   content: { maxWidth: 680, margin: '0 auto', padding: '32px 20px 80px' },
 
-  header: {
-    display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
-    width: '100%', maxWidth: 720, margin: '0 auto', padding: '20px 20px 0', boxSizing: 'border-box',
-  },
-  back:     { color: '#c5c5c5', textDecoration: 'none', fontSize: 14, whiteSpace: 'nowrap' },
   logoWrap: { display: 'flex', alignItems: 'center', gap: 10 },
   logoText: { fontSize: 16, fontWeight: 'bold', color: C.text },
 
