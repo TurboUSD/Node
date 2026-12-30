@@ -7,10 +7,16 @@ import '@/components/tusd-chrome/kit.css'
 import '@/components/tusd-chrome/chrome.css'
 import './globals.css'
 
+const OG_TEXT = 'Every hour the network opens a block and one online node wins it. See the blocks, the map and every node, or set up your own.'
+const OG_IMAGE = { url: '/og/network.jpg', width: 1200, height: 630, alt: 'TurboUSD Network: mined blocks, the next one mining, and the Turbo Node' }
+
 export const metadata: Metadata = {
   metadataBase: new URL('https://network.turbousd.com'),
   title: 'TurboUSD Network',
   description: 'TurboUSD node network: mining dashboard, live stats, and node setup.',
+  // one preview for every page: the blocks, mined and mining, and the device
+  openGraph: { type: 'website', siteName: 'TurboUSD Network', title: 'TurboUSD Network', description: OG_TEXT, images: [OG_IMAGE] },
+  twitter: { card: 'summary_large_image', site: '@turbousd', title: 'TurboUSD Network', description: OG_TEXT, images: [OG_IMAGE] },
 }
 
 export const viewport: Viewport = {
